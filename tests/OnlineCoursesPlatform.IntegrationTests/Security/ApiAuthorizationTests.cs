@@ -63,13 +63,13 @@ public class ApiAuthorizationTests : IClassFixture<CustomWebApplicationFactory>
             Encoding.UTF8,
             "application/json");
 
-        var response = await _client.PostAsync("/api/VedioCallConnectionLayer/save-room", payload);
+        var response = await _client.PostAsync("/api/VideoCallConnectionLayer/save-room", payload);
 
         Assert.True(
             response.StatusCode == HttpStatusCode.Unauthorized ||
             response.StatusCode == HttpStatusCode.Forbidden ||
             response.StatusCode == HttpStatusCode.Redirect ||
             response.StatusCode == HttpStatusCode.Found,
-            $"Expected 401/403/redirect for anonymous POST /api/VedioCallConnectionLayer/save-room, got {(int)response.StatusCode} {response.StatusCode}");
+            $"Expected 401/403/redirect for anonymous POST /api/VideoCallConnectionLayer/save-room, got {(int)response.StatusCode} {response.StatusCode}");
     }
 }

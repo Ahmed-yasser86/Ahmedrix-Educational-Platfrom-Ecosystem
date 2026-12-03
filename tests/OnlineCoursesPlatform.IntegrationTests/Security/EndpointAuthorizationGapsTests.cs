@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -220,7 +220,7 @@ public class EndpointAuthorizationGapsTests : IClassFixture<CustomWebApplication
             "/Admin/AdminAppointments/AdminEdit/1",
             "/Admin/AdminAppointments/AdminDelete/1",
             "/Instructors/Index",
-            "/api/VedioCallConnectionLayer/Details/1"
+            "/api/VideoCallConnectionLayer/Details/1"
         };
 
         foreach (var path in paths)

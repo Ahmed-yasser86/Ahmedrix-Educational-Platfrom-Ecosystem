@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Interfaces;
 using OnlineCoursesPlatform.Models;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Controllers
 {

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Data;
@@ -6,6 +6,8 @@ using OnlineCoursesPlatform.Areas.Admin.Models;
 using OnlineCoursesPlatform.Models;
 using OnlineCoursesPlatform.Services;
 using System.Security.Claims;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Controllers
 {

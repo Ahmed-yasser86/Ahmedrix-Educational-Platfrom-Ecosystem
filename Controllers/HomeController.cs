@@ -6,6 +6,8 @@ using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Interfaces;
 using OnlineCoursesPlatform.Models;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Controllers;
 

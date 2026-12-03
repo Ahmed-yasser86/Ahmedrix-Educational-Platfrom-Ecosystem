@@ -195,7 +195,7 @@
 else
 {
     <!-- Default Home Content (for non-logged in users) -->
-    <partial name="_DefaultHomePageContentPartial" model="@Model.Categories" />
+    <partial name="~/Views/Shared/Partials/_DefaultHomePageContentPartial.cshtml" model="@Model.Categories" />
 }
 
 <!-- Featured Categories Section -->
@@ -294,11 +294,11 @@ else
 
 <!-- Modals -->
 @* <div class="modal fade" id="UserLoginModal">
-    <partial name="_UserLoginPartial" model="new LoginModel()" />
+    <partial name="~/Views/Shared/Partials/_UserLoginPartial.cshtml" model="new LoginModel()" />
 </div>
 
 <div class="modal fade" id="UserRegistrationModal">
-    <partial name="_UserRegistrationPartial" model="new RegistrationModel()" />
+    <partial name="~/Views/Shared/Partials/_UserRegistrationPartial.cshtml" model="new RegistrationModel()" />
 </div> *@
 
 @section Styles {

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Models;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Controllers
 {
@@ -56,7 +58,7 @@ namespace OnlineCoursesPlatform.Controllers
                 }
 
             }
-            return PartialView("_UserLoginPartial", loginModel);
+            return PartialView("~/Views/Shared/Partials/_UserLoginPartial.cshtml", loginModel);
 
         }
 
@@ -120,13 +122,13 @@ namespace OnlineCoursesPlatform.Controllers
 
                     }
 
-                    return PartialView("_UserRegistrationPartial", registrationModel);
+                    return PartialView("~/Views/Shared/Partials/_UserRegistrationPartial.cshtml", registrationModel);
                 }
 
                 AddErrorsToModelState(result);
 
             }
-            return PartialView("_UserRegistrationPartial", registrationModel);
+            return PartialView("~/Views/Shared/Partials/_UserRegistrationPartial.cshtml", registrationModel);
 
         }
 

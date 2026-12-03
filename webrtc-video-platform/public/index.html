@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>WebRTC Video Room</title>
+  <link rel="stylesheet" href="screen.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="header">
+      <div class="brand-block">
+        <p class="eyebrow">Secure peer-to-peer room</p>
+        <h1 id="room-title">Join a Call</h1>
+        <p id="room-subtitle" class="subtle">Share this room link after joining to connect with another participant.</p>
+      </div>
+      <div class="topbar-actions">
+        <p id="connection-status" class="status-pill" role="status" aria-live="polite">Disconnected</p>
+        <button class="btn btn-primary join" id="call-button" type="button" aria-describedby="room-subtitle">Join Call</button>
+      </div>
+    </header>
+
+    <main id="interface" class="app-main">
+      <section class="video-panel card" aria-labelledby="videos-heading">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Video</p>
+            <h2 id="videos-heading">Participants</h2>
+          </div>
+          <p id="call-feedback" class="feedback" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="videos" class="video-grid">
+          <figure class="video-tile">
+            <video id="self" autoplay muted playsinline poster="placeholder.png"></video>
+            <figcaption class="video-label">
+              <span>You</span>
+              <span id="self-media-state" class="media-state">Camera on · Mic off</span>
+            </figcaption>
+          </figure>
+
+          <figure class="video-tile">
+            <video id="peer" autoplay playsinline poster="placeholder.png"></video>
+            <figcaption class="video-label">
+              <span>Remote participant</span>
+              <span id="peer-media-state" class="media-state">Waiting to connect</span>
+            </figcaption>
+            <p id="mic-status" class="mic-status" aria-hidden="true">Remote participant is muted.</p>
+          </figure>
+        </div>
+
+        <footer id="footer" class="controls" aria-label="Call controls">
+          <button
+            id="toggle-mic"
+            type="button"
+            class="btn btn-control"
+            role="switch"
+            aria-label="Microphone"
+            aria-checked="false">
+            <span class="btn-icon" aria-hidden="true">Mic</span>
+            <span class="btn-text">Microphone</span>
+          </button>
+
+          <button
+            id="toggle-cam"
+            type="button"
+            class="btn btn-control"
+            role="switch"
+            aria-label="Camera"
+            aria-checked="true">
+            <span class="btn-icon" aria-hidden="true">Cam</span>
+            <span class="btn-text">Camera</span>
+          </button>
+        </footer>
+      </section>
+
+      <aside id="chat" class="chat-panel card" aria-labelledby="chat-heading">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Chat</p>
+            <h2 id="chat-heading">Room messages</h2>
+          </div>
+          <p class="subtle">Messages and images are shared over the peer connection.</p>
+        </div>
+
+        <ol id="chat-log" class="chat-log" aria-live="polite" aria-relevant="additions"></ol>
+        <p id="chat-empty" class="chat-empty">No messages yet. Say hello when you connect.</p>
+
+        <form id="chat-form" class="chat-form" action="#">
+          <label class="sr-only" for="chat-msg">Message</label>
+          <input id="chat-msg" name="chat-msg" type="text" autocomplete="off" maxlength="1000" placeholder="Type a message..." />
+          <div class="chat-actions">
+            <button type="button" id="chat-img-btn" class="btn btn-secondary">Send image</button>
+            <button type="submit" id="chat-btn" class="btn btn-primary">Send</button>
+          </div>
+        </form>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://webrtchacks.github.io/adapter/adapter-latest.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
+

@@ -1,6 +1,8 @@
-﻿using OnlineCoursesPlatform.Data;
+using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Models;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Interfaces
 {

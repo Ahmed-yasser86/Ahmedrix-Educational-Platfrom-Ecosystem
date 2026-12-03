@@ -171,7 +171,7 @@ public class AdditionalObjectLevelAuthTests : IClassFixture<CustomWebApplication
             Encoding.UTF8,
             "application/json");
 
-        var response = await client.PostAsync("/api/VedioCallConnectionLayer/save-room", payload);
+        var response = await client.PostAsync("/api/VideoCallConnectionLayer/save-room", payload);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 }

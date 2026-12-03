@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +32,7 @@ namespace OnlineCoursesPlatform.Controllers
         public async Task<ActionResult> Index()
         {
             IEnumerable<Category> CatList = await _categoryService.GetCategoriesThatHasContent();
-            return View("_BrowesAllCoursesForNonRegistred", CatList);
+            return View("~/Views/Shared/Partials/_BrowseAllCoursesForNonRegistered.cshtml", CatList);
         }
 
         public async Task<IActionResult> Details(int? id)
@@ -51,7 +51,7 @@ namespace OnlineCoursesPlatform.Controllers
                 return NotFound();
             }
 
-            return View("_DisplayCourseCardInfo", category);
+            return View("~/Views/Shared/Partials/_DisplayCourseCardInfo.cshtml", category);
         }
 
         [HttpGet]

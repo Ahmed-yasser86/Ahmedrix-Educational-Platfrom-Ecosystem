@@ -6,6 +6,8 @@ using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Interfaces;
 using OnlineCoursesPlatform.Models;
 using System.Security.Claims;
+using OnlineCoursesPlatform.Models.ViewModels;
+using OnlineCoursesPlatform.Models.Requests;
 
 namespace OnlineCoursesPlatform.Controllers
 {
@@ -28,7 +30,7 @@ namespace OnlineCoursesPlatform.Controllers
             }
 
             var model = await _appointmentService.BuildAppointmentIndexModelAsync(userId);
-            return View("~/Views/Appoinments/Appoinments.cshtml", model);
+            return View("Index", model);
         }
 
         [HttpPost]
@@ -60,7 +62,7 @@ namespace OnlineCoursesPlatform.Controllers
             refreshed.SelectedInstructorId = model.SelectedInstructorId;
             refreshed.SelectedDate = model.SelectedDate;
             refreshed.Notes = model.Notes;
-            return View("~/Views/Appoinments/Appoinments.cshtml", refreshed);
+            return View("Index", refreshed);
         }
 
         [HttpPost]

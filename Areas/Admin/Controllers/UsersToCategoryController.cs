@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Areas.Admin.Data;
@@ -36,7 +36,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
             usersCategoryListModel.Users = allUsers;
             usersCategoryListModel.UserSelected = selectedUsersForCategory;
 
-            return PartialView("_UsersListViewPartial", usersCategoryListModel);
+            return PartialView("~/Views/Shared/Partials/_UsersListViewPartial.cshtml", usersCategoryListModel);
 
         }
 
@@ -96,7 +96,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 
             usersCategoryListModel.Users = await GetAllUsers();
 
-            return PartialView("_UsersListViewPartial", usersCategoryListModel);
+            return PartialView("~/Views/Shared/Partials/_UsersListViewPartial.cshtml", usersCategoryListModel);
 
         }
 
