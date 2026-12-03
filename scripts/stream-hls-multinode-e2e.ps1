@@ -1,7 +1,13 @@
 param(
-  [string]$PublishSecret = "change-me-bridge-secret",
+  [string]$PublishSecret = $env:NMS_PUBLISH_SECRET,
+  [string]$FfmpegPath = $env:FFMPEG_BIN,
   [int]$PublishSeconds = 90,
-  [int]$VerifyTimeoutSeconds = 75
+  [int]$VerifyTimeoutSeconds = 75,
+  [switch]$SkipRestart,
+  [switch]$SkipUnsignedCheck,
+  [switch]$KeepPublishers,
+  [string]$HlsBaseUrl = "http://localhost:8088",
+  [string]$RunId = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,20 +15,38 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
   $PSNativeCommandUseErrorActionPreference = $false
 }
 
-$ff = "C:\ffmpeg\bin\ffmpeg.exe"
-if (!(Test-Path $ff)) { Write-Output "FFMPEG_MISSING"; exit 2 }
+if ([string]::IsNullOrWhiteSpace($PublishSecret)) { $PublishSecret = "change-me-bridge-secret" }
+if ([string]::IsNullOrWhiteSpace($RunId)) { $RunId = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString().Substring(5) }
+$RunId = ($RunId -replace '[^A-Za-z0-9]', '').ToLower()
+if ($RunId.Length -lt 2) { $RunId = "run" }
+
+function Resolve-Ffmpeg([string]$candidate) {
+  if (-not [string]::IsNullOrWhiteSpace($candidate)) {
+    if (Test-Path $candidate) { return (Resolve-Path $candidate).Path }
+    $cmd = Get-Command $candidate -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+  }
+  $cmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  $fallback = "C:\ffmpeg\bin\ffmpeg.exe"
+  if (Test-Path $fallback) { return $fallback }
+  return $null
+}
+
+$ff = Resolve-Ffmpeg $FfmpegPath
+if (-not $ff) { Write-Output "FFMPEG_MISSING"; exit 2 }
 
 $nodes = @(
-  @{ name='nms-server1'; container='nms_server1'; rtmpPort=1936; httpPort=8001; key='e2enode1' },
-  @{ name='nms-server2'; container='nms_server2'; rtmpPort=1937; httpPort=8002; key='e2enode2' },
-  @{ name='nms-server3'; container='nms_server3'; rtmpPort=1938; httpPort=8003; key='e2enode3' }
+  @{ name='nms-server1'; container='nms_server1'; rtmpPort=1936; httpPort=8001; key=("e2n1" + $RunId) },
+  @{ name='nms-server2'; container='nms_server2'; rtmpPort=1937; httpPort=8002; key=("e2n2" + $RunId) },
+  @{ name='nms-server3'; container='nms_server3'; rtmpPort=1938; httpPort=8003; key=("e2n3" + $RunId) }
 )
 
 $script:procs = @()
 
 function Write-Step([string]$msg) { Write-Output "[e2e] $msg" }
 function Fail([string]$msg) {
-  Cleanup-Procs
+  if (-not $KeepPublishers) { Cleanup-Procs }
   Write-Output "MULTINODE_HLS_E2E_FAIL: $msg"
   exit 1
 }
@@ -104,22 +128,30 @@ function Assert-Flv([string]$url) {
   return $false
 }
 
-Write-Step "resetting NMS and hls-transcoder for clean state"
-Invoke-Native "docker" @("compose","restart","nms-server1","nms-server2","nms-server3","hls-transcoder") @(0) | Out-Null
+Write-Step "ffmpeg=$ff runId=$RunId skipRestart=$($SkipRestart.IsPresent)"
+
+if (-not $SkipRestart) {
+  Write-Step "resetting NMS and hls-transcoder for clean state"
+  Invoke-Native "docker" @("compose","restart","nms-server1","nms-server2","nms-server3","hls-transcoder") @(0) | Out-Null
+}
 foreach ($n in $nodes) { Wait-ContainerHealthy $n.container 150 }
 Wait-ContainerHealthy "hls_transcoder" 150
-Start-Sleep -Seconds 10
+Start-Sleep -Seconds 8
 
-# unsigned publish rejected (regression check)
-Write-Step "verifying unsigned ingest rejection"
-$logBefore = (Invoke-Native "docker" @("logs","nms_server1") @(0) | Select-String "start push /live/e2enosign" | Measure-Object).Count
-$prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& $ff -re -f lavfi -i "testsrc=size=160x120:rate=10" -t 2 -c:v libx264 -preset ultrafast -tune zerolatency -f flv "rtmp://localhost:1936/live/e2enosign" 2>&1 | Out-Null
-$ErrorActionPreference = $prev
-Start-Sleep -Seconds 3
-$logAfter = (Invoke-Native "docker" @("logs","nms_server1") @(0) | Select-String "start push /live/e2enosign" | Measure-Object).Count
-if ($logAfter -ne $logBefore) { Fail "unsigned ingest was accepted on nms-server1" }
-Write-Output "UNSIGNED_REJECTED_OK"
+if (-not $SkipUnsignedCheck) {
+  Write-Step "verifying unsigned ingest rejection"
+  $unsignedKey = "e2enosign$RunId"
+  $logBefore = (Invoke-Native "docker" @("logs","nms_server1") @(0) | Select-String "start push /live/$unsignedKey" | Measure-Object).Count
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  & $ff -re -f lavfi -i "testsrc=size=160x120:rate=10" -t 2 -c:v libx264 -preset ultrafast -tune zerolatency -f flv "rtmp://localhost:1936/live/$unsignedKey" 2>&1 | Out-Null
+  $ErrorActionPreference = $prev
+  Start-Sleep -Seconds 3
+  $logAfter = (Invoke-Native "docker" @("logs","nms_server1") @(0) | Select-String "start push /live/$unsignedKey" | Measure-Object).Count
+  if ($logAfter -ne $logBefore) { Fail "unsigned ingest was accepted on nms-server1" }
+  Write-Output "UNSIGNED_REJECTED_OK"
+} else {
+  Write-Output "UNSIGNED_REJECTED_SKIPPED"
+}
 
 foreach ($n in $nodes) {
   $key = $n.key
@@ -157,11 +189,11 @@ foreach ($n in $nodes) {
       $t = $st.transcodes | Where-Object { $_.key -eq $key } | Select-Object -First 1
       $lastStatus = $t
       if ($t -and $t.sourceNode -eq $expectedSource -and $t.rtmpUrl -like "$expectedRtmpPrefix*") { $srcOk = $true }
-      $content = Wait-HttpOk "http://localhost:8088/hls/$key/index.m3u8" 1
+      $content = Wait-HttpOk "$HlsBaseUrl/hls/$key/index.m3u8" 1
       if ($content) {
         $seg = ($content -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1)
         if ($seg) {
-          $segUrl = if ($seg -match '^https?://') { $seg } else { "http://localhost:8088/hls/$key/$seg" }
+          $segUrl = if ($seg -match '^https?://') { $seg } else { "$HlsBaseUrl/hls/$key/$seg" }
           $req = [System.Net.HttpWebRequest]::Create($segUrl); $req.Method='GET'; $req.Timeout=5000
           $resp = $req.GetResponse(); $scode=[int]([System.Net.HttpWebResponse]$resp).StatusCode
           $sstream=$resp.GetResponseStream(); $sbuf=New-Object byte[] 512; $sread=$sstream.Read($sbuf,0,$sbuf.Length); $resp.Close()
@@ -181,5 +213,5 @@ foreach ($n in $nodes) {
   Write-Output "NODE_OK $($n.name) key=$key src=$($n.name):$($n.rtmpPort) flv=ok hls=ok"
 }
 
-Cleanup-Procs
+if (-not $KeepPublishers) { Cleanup-Procs }
 Write-Output "MULTINODE_HLS_E2E_OK"

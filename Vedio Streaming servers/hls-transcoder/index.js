@@ -4,15 +4,19 @@ const fsp = require('fs/promises');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
-const { mapNodeApiToRtmp, buildSignedRtmpUrl, pickStreamSource, parseOverrideMap, isActivePublisherStream } = require('./lib');
+const { mapNodeApiToRtmp, buildSignedRtmpUrl, pickStreamSource, parseOverrideMap, parseNodeMap, isActivePublisherStream, isFreshPublisherStream, parseHlsVariants } = require('./lib');
 
 const PORT = Number(process.env.PORT || 8090);
 const POLL_INTERVAL_MS = Math.max(1000, Number(process.env.POLL_INTERVAL_MS || 5000));
 const CLEANUP_TTL_MS = Math.max(0, Number(process.env.CLEANUP_TTL_MS || 60000));
+const STREAM_STALE_MS = Math.max(10_000, Number(process.env.STREAM_STALE_MS || 45_000));
+const STREAM_STARTUP_GRACE_MS = Math.max(0, Number(process.env.STREAM_STARTUP_GRACE_MS || 20_000));
 const HLS_ROOT = path.resolve(process.env.HLS_ROOT || '/hls');
 const RTMP_HOST = process.env.RTMP_HOST || 'video-lb';
 const RTMP_PORT = process.env.RTMP_PORT ? String(process.env.RTMP_PORT) : '';
 const NMS_RTMP_MAP = parseOverrideMap(process.env.NMS_RTMP_MAP || '');
+const NMS_NODE_MAP = parseNodeMap(process.env.NMS_NODE_MAP || '');
+const HLS_VARIANTS = parseHlsVariants(process.env.HLS_VARIANTS || '');
 const NMS_USERNAME = process.env.NMS_USERNAME || process.env.MEDIA_SERVER_USERNAME || 'admin';
 const NMS_PASSWORD = process.env.NMS_PASSWORD || process.env.MEDIA_SERVER_PASSWORD || '';
 const PUBLISH_SECRET = process.env.NMS_PUBLISH_SECRET || process.env.BRIDGE_STREAM_SECRET || '';
@@ -30,6 +34,7 @@ const STREAM_KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const nodeState = new Map(); // nodeUrl -> { token, lastLoginAt }
 const transcodes = new Map(); // key -> { key, proc, pid, startedAt, lastSeenAt, stopping, exitCode, exitSignal, lastError, outputDir }
 const cleanupTimers = new Map(); // key -> Timeout
+const streamHeartbeat = new Map(); // `${nodeUrl}::${key}` -> { inBytes, lastChangeAt }
 let currentActiveKeys = new Set();
 
 function log(level, msg, extra) {
@@ -98,6 +103,34 @@ async function getNodeToken(nodeUrl) {
   return loginNode(nodeUrl);
 }
 
+function isStreamFresh(nodeUrl, stream) {
+  if (!isActivePublisherStream(stream)) return false;
+  const name = stream && typeof stream.name === 'string' ? stream.name : '';
+  if (!isValidStreamKey(name)) return false;
+
+  const nowMs = Date.now();
+  const pub = stream.publisher || {};
+  const inBytes = Number(pub.inBytes);
+  const hasBytes = Number.isFinite(inBytes) && inBytes >= 0 ? inBytes : null;
+  const hbKey = `${nodeUrl}::${name}`;
+  const prev = streamHeartbeat.get(hbKey);
+
+  if (hasBytes !== null) {
+    if (!prev || prev.inBytes !== hasBytes) {
+      streamHeartbeat.set(hbKey, { inBytes: hasBytes, lastChangeAt: nowMs });
+    } else if (nowMs - prev.lastChangeAt > STREAM_STALE_MS) {
+      // Bytes have not advanced within stale window - treat as stuck publisher.
+      return false;
+    }
+  }
+
+  return isFreshPublisherStream(stream, {
+    nowMs,
+    staleMs: STREAM_STALE_MS,
+    startupGraceMs: STREAM_STARTUP_GRACE_MS,
+  });
+}
+
 async function getStreamsFromNode(nodeUrl) {
   let token = await getNodeToken(nodeUrl);
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -115,8 +148,15 @@ async function getStreamsFromNode(nodeUrl) {
     const streams = res.data && res.data.data && Array.isArray(res.data.data.streams)
       ? res.data.data.streams
       : [];
-    return streams
-      .filter((s) => isActivePublisherStream(s))
+    const reportedNames = new Set(streams.map((s) => s && s.name).filter(Boolean));
+    for (const key of streamHeartbeat.keys()) {
+      if (key.startsWith(`${nodeUrl}::`)) {
+        const name = key.slice(nodeUrl.length + 2);
+        if (!reportedNames.has(name)) streamHeartbeat.delete(key);
+      }
+    }
+    const active = streams.filter((s) => isStreamFresh(nodeUrl, s));
+    return active
       .map((s) => (s && typeof s.name === 'string' ? s.name : ''))
       .filter((name) => isValidStreamKey(name));
   }
@@ -188,7 +228,7 @@ function scheduleCleanup(key) {
 }
 
 function buildRtmpUrlForSource(key, sourceNodeUrl) {
-  const rtmpBase = sourceNodeUrl ? mapNodeApiToRtmp(sourceNodeUrl, NMS_RTMP_MAP) : (RTMP_PORT ? `rtmp://${RTMP_HOST}:${RTMP_PORT}` : `rtmp://${RTMP_HOST}`);
+  const rtmpBase = sourceNodeUrl ? mapNodeApiToRtmp(sourceNodeUrl, NMS_RTMP_MAP, NMS_NODE_MAP) : (RTMP_PORT ? `rtmp://${RTMP_HOST}:${RTMP_PORT}` : `rtmp://${RTMP_HOST}`);
   return buildSignedRtmpUrl(rtmpBase, key, PUBLISH_SECRET, SIGN_TTL_SECONDS);
 }
 
@@ -199,31 +239,72 @@ function startTranscode(key, sourceNodeUrl) {
   const existing = transcodes.get(key);
   if (existing && existing.proc && existing.exitCode === null && !existing.stopping) {
     existing.lastSeenAt = Date.now();
-    if (existing.sourceNode === sourceNodeUrl && existing.rtmpUrl === rtmpUrl) return;
+    if (existing.sourceNode === sourceNodeUrl) return;
     log('info', 'restarting ffmpeg due to source change', { key, from: existing.sourceNode, to: sourceNodeUrl });
     stopTranscode(key, 'source changed');
     return; // next poll will restart with new source
   }
 
   const outputDir = ensureOutputDir(key);
+  // Write master playlist shim for compatibility (single-variant baseline)
+  try {
+    const master = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=2800000\nindex.m3u8\n';
+    fs.writeFileSync(path.join(outputDir, 'master.m3u8'), master, 'utf8');
+  } catch (_) {}
   const outputPath = path.join(outputDir, 'index.m3u8');
 
+  const variants = Array.isArray(HLS_VARIANTS) && HLS_VARIANTS.length > 0 ? HLS_VARIANTS : parseHlsVariants('');
   const args = [
     '-hide_banner',
     '-loglevel', process.env.FFMPEG_LOGLEVEL || 'warning',
     '-fflags', 'nobuffer',
     '-rtmp_live', 'live',
     '-i', rtmpUrl,
-    '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-tune', 'zerolatency',
-    '-c:a', 'aac',
-    '-f', 'hls',
-    '-hls_time', '2',
-    '-hls_list_size', '6',
-    '-hls_flags', 'delete_segments+append_list+independent_segments',
-    outputPath,
   ];
+
+  if (variants.length <= 1) {
+    const v = variants[0];
+    args.push(
+      '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency',
+      '-vf', `scale=w=${v.width}:h=${v.height}:force_original_aspect_ratio=decrease,pad=${v.width}:${v.height}:(ow-iw)/2:(oh-ih)/2`,
+      '-b:v', v.videoBitrate, '-c:a', 'aac', '-b:a', v.audioBitrate,
+      '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
+      '-hls_flags', 'delete_segments+append_list+independent_segments',
+      outputPath,
+    );
+  } else {
+    const split = variants.map((_, i) => `[v${i}]`).join('');
+    const filter = [`[0:v]split=${variants.length}${split}`];
+    variants.forEach((v, i) => {
+      filter.push(`[v${i}]scale=w=${v.width}:h=${v.height}:force_original_aspect_ratio=decrease,pad=${v.width}:${v.height}:(ow-iw)/2:(oh-ih)/2[v${i}o]`);
+    });
+    args.push('-filter_complex', filter.join(';'));
+    variants.forEach((v, i) => {
+      const playlist = i === 0 ? 'index.m3u8' : `index_${v.name}.m3u8`;
+      const segPattern = i === 0 ? 'seg_%03d.ts' : `seg_${v.name}_%03d.ts`;
+      args.push(
+        '-map', `[v${i}o]`, '-map', '0:a?',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency',
+        '-b:v', v.videoBitrate,
+        ...(v.maxrate ? ['-maxrate', v.maxrate] : []),
+        ...(v.bufsize ? ['-bufsize', v.bufsize] : []),
+        '-c:a', 'aac', '-b:a', v.audioBitrate,
+        '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
+        '-hls_flags', 'delete_segments+append_list+independent_segments',
+        '-hls_segment_filename', path.join(outputDir, segPattern),
+        path.join(outputDir, playlist),
+      );
+    });
+    // master playlist
+    const masterLines = ['#EXTM3U', '#EXT-X-VERSION:3'];
+    variants.forEach((v, i) => {
+      const playlist = i === 0 ? 'index.m3u8' : `index_${v.name}.m3u8`;
+      const bw = (parseInt(String(v.videoBitrate), 10) || 2500) * 1000 + (parseInt(String(v.audioBitrate), 10) || 128) * 1000;
+      masterLines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${bw},RESOLUTION=${v.width}x${v.height},NAME="${v.name}"`);
+      masterLines.push(playlist);
+    });
+    try { fs.writeFileSync(path.join(outputDir, 'master.m3u8'), masterLines.join('\n') + '\n', 'utf8'); } catch (_) {}
+  }
 
   const proc = spawn(FFMPEG_BIN, args, { stdio: ['ignore', 'ignore', 'pipe'] });
   const state = {
@@ -358,6 +439,10 @@ function getStatus() {
       rtmpHost: RTMP_HOST,
       rtmpPort: RTMP_PORT,
       mediaNodes: MEDIA_NODES,
+      hasNodeMap: NMS_NODE_MAP.length > 0,
+      hlsVariants: HLS_VARIANTS.map((v) => v.name),
+      streamStaleMs: STREAM_STALE_MS,
+      streamStartupGraceMs: STREAM_STARTUP_GRACE_MS,
       hasPublishSecret: Boolean(PUBLISH_SECRET),
     },
     poll: {
