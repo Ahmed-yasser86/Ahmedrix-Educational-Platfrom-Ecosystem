@@ -1,104 +1,90 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using OnlineCoursesPlatform.Data; 
-using OnlineCoursesPlatform.Areas.Admin.Models; 
-using System.Net.Http;
-using Newtonsoft.Json;
+using OnlineCoursesPlatform.Data;
+using OnlineCoursesPlatform.Areas.Admin.Models;
+using OnlineCoursesPlatform.Models;
+using OnlineCoursesPlatform.Services;
+using System.Security.Claims;
 
 namespace OnlineCoursesPlatform.Controllers
 {
+    [Authorize]
     public class LiveStudentController : Controller
     {
         private readonly ApplicationDbContext _context;
-        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly MediaService _mediaService;
 
-        public LiveStudentController(ApplicationDbContext context, IHttpClientFactory httpClientFactory)
+        public LiveStudentController(ApplicationDbContext context, MediaService mediaService)
         {
             _context = context;
-            _httpClientFactory = httpClientFactory;
+            _mediaService = mediaService;
         }
 
         public async Task<IActionResult> Index()
         {
-            var userEmail = User.Identity.Name;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Forbid();
 
             var user = await _context.Users
-                .Include(u => u.UserCategories) 
-                .FirstOrDefaultAsync(u => u.Email == userEmail);
+                .Include(u => u.UserCategories)
+                .FirstOrDefaultAsync(u => u.Id == userId);
 
-
-            if (user == null) return NotFound();
+            if (user == null) return Forbid();
 
             var activeSessions = await _context.LiveSessions
                 .Where(s => s.IsActive && !s.IsDeleted)
                 .ToListAsync();
 
+            var activeKeys = await _mediaService.GetActiveStreamKeysAsync();
             var studentLessons = new List<StudentLiveViewModel>();
-
-
 
             if (user.UserCategories != null)
             {
+                var categoryIds = user.UserCategories.Select(c => c.CategoryId).ToList();
+                var categories = await _context.Categories
+                    .Where(c => categoryIds.Contains(c.Id))
+                    .ToDictionaryAsync(c => c.Id, c => c.Title);
+
                 foreach (var category in user.UserCategories)
                 {
                     var session = activeSessions.FirstOrDefault(s => s.CategoryId == category.CategoryId);
+                    var isLiveNow = session != null && activeKeys != null && activeKeys.Contains(session.StreamKey);
 
-                    var viewModel = new StudentLiveViewModel
+                    studentLessons.Add(new StudentLiveViewModel
                     {
-                        CategoryId = category.Id,
-                        CategoryTitle = _context.Categories.Find(category.CategoryId)?.Title ?? "Unknown Course",
+                        CategoryId = category.CategoryId,
+                        CategoryTitle = categories.TryGetValue(category.CategoryId, out var title) ? title : "Unknown Course",
                         StreamKey = session?.StreamKey,
-                        IsLiveNow = false
-                    };
-
-                    if (session != null)
-                    {
-                        viewModel.IsLiveNow = await CheckProxyStatus(session.StreamKey);
-                    }
-
-                    studentLessons.Add(viewModel);
+                        IsLiveNow = isLiveNow
+                    });
                 }
             }
 
             return View(studentLessons);
         }
-        private async Task<bool> CheckProxyStatus(string streamKey)
+
+        public async Task<IActionResult> Watch(string key)
         {
-            try
-            {
-                var client = _httpClientFactory.CreateClient();
-                var apiUrl = "http://video-lb:20000";
+            if (string.IsNullOrWhiteSpace(key)) return RedirectToAction("Index");
 
-                var loginData = new { username = "admin", password = "0192023a7bbd73250516f069df18b500" };
-                var loginRes = await client.PostAsJsonAsync($"{apiUrl}/api/v1/login", loginData);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Forbid();
 
-                if (!loginRes.IsSuccessStatusCode) return false;
+            var session = await _context.LiveSessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.StreamKey == key && s.IsActive && !s.IsDeleted);
+            if (session == null)
+                return NotFound();
 
-                var loginResult = await loginRes.Content.ReadFromJsonAsync<NmsResponse<LoginData>>();
-                var token = loginResult?.data?.token;
+            var isAdmin = User.IsInRole("Admin");
+            var isEnrolled = await _context.UserCategories.AnyAsync(uc =>
+                uc.UserId == userId && uc.CategoryId == session.CategoryId);
+            if (!isAdmin && !isEnrolled)
+                return Forbid();
 
-                if (string.IsNullOrEmpty(token)) return false;
-
-                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-                var streamsRes = await client.GetAsync($"{apiUrl}/api/v1/streams");
-
-                if (streamsRes.IsSuccessStatusCode)
-                {
-                    var content = await streamsRes.Content.ReadAsStringAsync();
-                    return content.Contains(streamKey);
-                }
-            }
-            catch (Exception ex)
-            {
-            }
-            return false;
-        }
-
-        public class NmsResponse<T> { public bool success { get; set; } public T data { get; set; } }
-        public class LoginData { public string token { get; set; } }
-        public IActionResult Watch(string key)
-        {
-            if (string.IsNullOrEmpty(key)) return RedirectToAction("Index");
             ViewBag.StreamKey = key;
             return View();
         }

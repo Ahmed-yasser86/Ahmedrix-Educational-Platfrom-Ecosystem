@@ -8,6 +8,10 @@
     var categoryItems = Model.CategoryItems?.ToList() ?? new List<CategoryItem>();
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/display-course-card-info.css" asp-append-version="true" />
+}
+
 <div class="container py-5">
     <!-- Back Button -->
     <a asp-action="Index" class="btn btn-outline-secondary mb-4">
@@ -134,7 +138,7 @@
 
         <!-- Sidebar -->
         <div class="col-lg-4">
-            <div class="sticky-top" style="top: 20px;">
+            <div class="sticky-top category-details-sticky">
                 <!-- Info Card -->
                 <div class="card border-0 shadow-sm mb-4">
                     <div class="card-body p-4">
@@ -185,7 +189,7 @@
                         
                         @if (User.Identity.IsAuthenticated)
                         {
-                            <button type="button" class="btn btn-primary" id="subscribeBtn">
+                            <button type="button" class="btn btn-primary" id="subscribeBtn" data-category-id="@Model.Id">
                                 <i class="fas fa-plus-circle me-2"></i> Subscribe
                             </button>
                         }
@@ -220,198 +224,6 @@
     </div>
 </div>
 
-<!-- Minimal CSS -->
-<style>
-    .icon-circle {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.1rem;
-    }
-
-    .bg-light-primary {
-        background-color: rgba(13, 110, 253, 0.1);
-    }
-
-    .sticky-top {
-        position: sticky;
-    }
-
-    .list-group-item:first-child {
-        border-top: 0;
-    }
-
-    .list-group-item:last-child {
-        border-bottom: 0;
-    }
-
-    .notification {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-        min-width: 300px;
-    }
-</style>
-
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
-
-
-<form id="antiForgeryForm" style="display: none;">
-    @Html.AntiForgeryToken()
-</form>
-
-<script>
-    $(function () {
-        console.log('=== FINAL WORKING SOLUTION ===');
-
-        var subscribeBtn = $('#subscribeBtn');
-        var categoryId = @Model.Id;
-
-        $.ajax({
-            type: "GET",
-            url: "/Categories/IsUserSubscribed",
-            data: { categoryId: categoryId },
-            success: function(data) {
-                console.log('✅ GET Status Check:', data);
-                updateButton(data.isSubscribed);
-            },
-            error: function(xhr) {
-                console.log('❌ GET Failed:', xhr.status);
-
-                $.ajax({
-                    type: "GET",
-                    url: "/Categories/IsUserSubscribed/" + categoryId,
-                    success: function(data2) {
-                        console.log('✅ GET with route parameter works:', data2);
-                        updateButton(data2.isSubscribed);
-                    },
-                    error: function() {
-                        console.log('❌ Both GET methods failed');
-                    }
-                });
-            }
-        });
-
-        subscribeBtn.click(function(e) {
-            e.preventDefault();
-            console.log('Button clicked for category:', categoryId);
-
-            var originalHtml = subscribeBtn.html();
-            subscribeBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>');
-
-            var token = $('#antiForgeryForm input[name="__RequestVerificationToken"]').val();
-
-            $.ajax({
-                type: "POST",
-                url: "/Categories/ToggleSubscription",
-                data: {
-                    __RequestVerificationToken: token,
-                    categoryId: categoryId
-                },
-                success: function(result) {
-                    console.log('✅ POST Success:', result);
-
-                    if (result.success) {
-                        updateButton(result.isSubscribed);
-                        showMessage(result.message, 'success');
-                    } else {
-                        if (result.requiresLogin) {
-                            window.location.href = '/Account/Login?returnUrl=' + encodeURIComponent(window.location.pathname);
-                        } else {
-                            showMessage(result.message, 'error');
-                        }
-                    }
-                },
-                error: function(xhr) {
-                    console.log('❌ POST Failed:', xhr.status);
-                    console.log('Response:', xhr.responseText);
-
-                    $.ajax({
-                        type: "POST",
-                        url: "/Categories/ToggleSubscription/" + categoryId,
-                        data: { __RequestVerificationToken: token },
-                        success: function(result2) {
-                            console.log('✅ POST with route parameter works:', result2);
-                            if (result2.success) {
-                                updateButton(result2.isSubscribed);
-                                showMessage(result2.message, 'success');
-                            }
-                        },
-                        error: function() {
-                            showMessage('Failed to connect to server', 'error');
-                        }
-                    });
-                },
-                complete: function() {
-                    subscribeBtn.prop('disabled', false).html(originalHtml);
-                }
-            });
-        });
-
-        function updateButton(isSubscribed) {
-            if (isSubscribed) {
-                subscribeBtn.html('<i class="fas fa-check me-2"></i> Subscribed')
-                    .removeClass('btn-primary').addClass('btn-success')
-                    .attr('title', 'Click to unsubscribe');
-            } else {
-                subscribeBtn.html('<i class="fas fa-plus-circle me-2"></i> Subscribe')
-                    .removeClass('btn-success').addClass('btn-primary')
-                    .attr('title', 'Click to subscribe');
-            }
-        }
-
-        function showMessage(text, type) {
-            $('.alert-notification').remove();
-
-            var messageHtml = `
-                <div class="alert alert-${type} alert-notification alert-dismissible fade show"
-                     style="position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;">
-                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
-                    ${text}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            `;
-
-            $('body').append(messageHtml);
-
-            setTimeout(function() {
-                $('.alert-notification').alert('close');
-            }, 3000);
-        }
-
-        window.testSubscription = function() {
-            console.log('=== Testing Subscription API ===');
-
-            var token = $('input[name="__RequestVerificationToken"]').val();
-
-            $.ajax({
-                type: "GET",
-                url: "/Categories/IsUserSubscribed",
-                data: { categoryId: categoryId },
-                success: function(d) {
-                    console.log('GET Result:', d);
-                }
-            });
-
-            $.ajax({
-                type: "POST",
-                url: "/Categories/ToggleSubscription",
-                data: {
-                    __RequestVerificationToken: token,
-                    categoryId: categoryId
-                },
-                success: function(r) {
-                    console.log('POST Result:', r);
-                }
-            });
-        };
-
-        console.log('console: testSubscription()');
-    });
-
-</script>
+@section Scripts {
+    <script src="~/js/pages/display-course-card-info.js" asp-append-version="true"></script>
+}

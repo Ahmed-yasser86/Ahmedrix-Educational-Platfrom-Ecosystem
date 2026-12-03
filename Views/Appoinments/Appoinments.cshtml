@@ -96,19 +96,17 @@
                                     <div class="mt-2">
                                         @if (appointment.Status == "Pending" || appointment.Status == "Confirmed")
                                                 {
-                                                    <a href="/Appointment/Cancel/@appointment.Id"
-                                                       class="btn btn-sm btn-outline-danger"
-                                                       onclick="return confirm('Cancel this appointment?')">
-                                                        Cancel
-                                                    </a>
+                                                    <form asp-controller="Appointment" asp-action="Cancel" asp-route-id="@appointment.Id" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Cancel this appointment?')">Cancel</button>
+                                                    </form>
                                                 }
                                                 @if (appointment.Status == "Confirmed" && appointment.AppointmentDate <= DateTime.Now)
                                                 {
-                                                    <a href="/Appointment/Complete/@appointment.Id"
-                                                       class="btn btn-sm btn-outline-success"
-                                                       onclick="return confirm('Mark as completed?')">
-                                                        Complete
-                                                    </a>
+                                                    <form asp-controller="Appointment" asp-action="Complete" asp-route-id="@appointment.Id" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Mark as completed?')">Complete</button>
+                                                    </form>
                                                 }
                                             </div>
                                         </div>

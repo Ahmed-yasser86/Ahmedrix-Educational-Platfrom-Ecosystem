@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
@@ -7,7 +8,8 @@ using System.Security.Claims;
 
 namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 {
-    [Area("Admin")] 
+    [Area("Admin")]
+    [Authorize(Roles = "Admin")] 
  //  [Route("Admin/[controller]/[action]")]
     [Route("Admin/[controller]/[action]/{id?}")] 
     public class AdminAppointmentsController : Controller

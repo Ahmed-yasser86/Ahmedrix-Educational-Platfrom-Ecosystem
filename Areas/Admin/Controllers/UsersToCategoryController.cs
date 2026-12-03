@@ -10,7 +10,8 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 {
 
 
-    [Area("Admin")] 
+    [Area("Admin")]
+    [Authorize(Roles = "Admin")] 
     public class UsersToCategoryController : Controller
     {
 
@@ -80,22 +81,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 
 
             ModelState.Remove("Users");
-            foreach (var entry in ModelState)
-            {
-                var key = entry.Key;
-                var errors = entry.Value.Errors;
-
-                if (errors.Count > 0)
-                {
-                    Console.WriteLine($"Key: {key}");
-                    foreach (var error in errors)
-                    {
-                        Console.WriteLine($"  - Error: {error.ErrorMessage}");
-                        // If you need the exception:
-                        // Console.WriteLine($"  - Exception: {error.Exception?.Message}");
-                    }
-                }
-            }
+            // ModelState validation failed; return view with validation errors.
 
             List<UserCategory> usersSelectedForCategoryToAdd = null;
 
@@ -145,3 +131,4 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 
     }
 }
+

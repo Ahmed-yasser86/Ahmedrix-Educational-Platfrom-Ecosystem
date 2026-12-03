@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Identity.UI.Services;
-using OnlineCoursesPlatform.Interfaces;
+﻿using OnlineCoursesPlatform.Interfaces;
 using System.Net;
 using System.Net.Mail;
+
+namespace OnlineCoursesPlatform.Services;
 
 public class EmailService : IEmailService
 {
@@ -35,7 +36,6 @@ public class EmailService : IEmailService
                 IsBodyHtml = true
             };
             message.To.Add(toEmail);
-            message.IsBodyHtml = true;
             await client.SendMailAsync(message);
         }
     }

@@ -1,4 +1,4 @@
-{
+﻿{
   "logType": 3,
   "rtmp": {
     "port": 1936,
@@ -19,8 +19,8 @@
   },
   "auth": {
     "play": false,
-    "publish": false,
-    "secret": "nodemedia2017privatekey",
+    "publish": true,
+    "secret": "change-me-bridge-secret",
     "api": false, 
     "jwt": {
       "expiresIn": "24h",
@@ -35,3 +35,4 @@
     }
   }
 }
+

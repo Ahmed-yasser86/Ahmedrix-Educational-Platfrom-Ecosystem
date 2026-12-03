@@ -1,0 +1,36 @@
+﻿.table-hover tbody tr:hover {
+    cursor: pointer;
+    background-color: rgba(0, 123, 255, 0.05);
+}
+
+.table-success {
+    background-color: rgba(40, 167, 69, 0.1) !important;
+}
+
+.avatar-sm {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.form-check-input:checked {
+    background-color: #198754;
+    border-color: #198754;
+}
+
+.form-check-input:indeterminate {
+    background-color: #0dcaf0;
+    border-color: #0dcaf0;
+}
+
+.badge {
+    font-size: 0.85em;
+    padding: 0.35em 0.65em;
+}
+
+.form-switch .form-check-input {
+    width: 2.5em;
+}
+
+#usersTable td {
+    vertical-align: middle;
+}

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Data;
@@ -6,6 +7,7 @@ using OnlineCoursesPlatform.Models;
 
 namespace OnlineCoursesPlatform.Controllers
 {
+    [Authorize(Roles = "Admin")]
     public class InstructorsController : Controller
     {
 

@@ -482,3 +482,24 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local database artifacts
+*.bak
+database/*.bak
+database/*.mdf
+database/*.ldf
+
+# Local env files
+.env.local
+.env.*.local
+
+
+# WebRTC build/test artifacts
+WebRTC Vedio Platfrom/dist/
+WebRTC Vedio Platfrom/test-results/
+WebRTC Vedio Platfrom/playwright-report/
+WebRTC Vedio Platfrom/blob-report/
+WebRTC Vedio Platfrom/playwright/.cache/
+
+WebRTC Vedio Platfrom/public/
+

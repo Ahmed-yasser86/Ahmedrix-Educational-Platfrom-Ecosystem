@@ -1,0 +1,18 @@
+﻿.article-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.video-container {
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.card {
+    border-radius: 12px;
+}
+
+body {
+    background-color: #f8f9fa;
+}

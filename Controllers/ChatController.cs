@@ -1,62 +1,73 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using NuGet.Protocol;
 using OnlineCoursesPlatform.Data;
+using OnlineCoursesPlatform.Entities;
+using OnlineCoursesPlatform.Interfaces;
 
+namespace OnlineCoursesPlatform.Controllers;
+
+[Authorize]
 public class ChatController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IChatService _chatService;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public ChatController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public ChatController(IChatService chatService, UserManager<ApplicationUser> userManager)
     {
-        _context = context;
+        _chatService = chatService;
         _userManager = userManager;
     }
 
     public async Task<IActionResult> Index()
     {
         var userId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Forbid();
+        }
 
-        var myCoursesids = _context.UserCategories
-            .Where(u => u.UserId == userId)
-            .Select(u => u.CategoryId)
-            .ToList();
-
-        var myCourses = _context.Categories .Where(c => myCoursesids.Contains(c.Id)) .ToList();
-
+        var myCourses = await _chatService.GetEnrolledCategoriesAsync(userId);
         return View(myCourses);
     }
 
-
-    [Route("Chat/history/{roomId}")] 
-                 public async Task<IActionResult> GetHistory(int roomId)
+    [Route("Chat/history/{roomId}")]
+    public async Task<IActionResult> GetHistory(int roomId)
     {
-        var messages = await _context.ChatMessages
-            .Where(m => m.CategoryId == roomId)
-            .OrderByDescending(m => m.Timestamp)
-            .Take(50)
-            .Join(_context.Users,
-                message => message.UserId,
-                user => user.Id,
-                (message, user) => new {
-                    senderId = message.UserId.ToString(),
-                    senderName = user.UserName,
-                    content = message.Content,
-                    timestamp = message.Timestamp
-                })
-            .OrderBy(m => m.timestamp) 
-            .ToListAsync();
+        var userId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Forbid();
+        }
 
+        var isEnrolled = await _chatService.IsUserEnrolledInCategoryAsync(userId, roomId);
+        if (!isEnrolled && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+
+        var messages = await _chatService.GetChatHistoryAsync(roomId);
         return Ok(messages);
     }
 
-    public IActionResult Room(int id)
+    public async Task<IActionResult> Room(int id)
     {
+        var userId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Forbid();
+        }
+
+        var isEnrolled = await _chatService.IsUserEnrolledInCategoryAsync(userId, id);
+        if (!isEnrolled && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+
         ViewBag.RoomId = id;
-        ViewBag.UserId = _userManager.GetUserId(User);
+        ViewBag.UserId = userId;
         ViewBag.UserName = _userManager.GetUserName(User);
+        ViewBag.CourseTitle = await _chatService.GetCategoryTitleAsync(id) ?? "Chat Room";
         return View();
     }
 }

@@ -114,64 +114,10 @@
     </div>
 </div>
 
-@section Scripts {
-    <script>
-        function toggleCheckbox(categoryId) {
-            const checkbox = document.getElementById('category-' + categoryId);
-            if (checkbox) {
-                checkbox.checked = !checkbox.checked;
-                // Update the row styling
-                updateRowStyle(checkbox);
-                // Trigger change event if needed
-                checkbox.dispatchEvent(new Event('change'));
-            }
-        }
-
-        // Update row style based on checkbox state
-        document.addEventListener('DOMContentLoaded', function() {
-            const checkboxes = document.querySelectorAll('.category-checkbox');
-            checkboxes.forEach(checkbox => {
-                updateRowStyle(checkbox);
-                checkbox.addEventListener('change', function() {
-                    updateRowStyle(this);
-                });
-            });
-        });
-
-        function updateRowStyle(checkbox) {
-            const row = checkbox.closest('.category-row');
-            if (checkbox.checked) {
-                row.classList.add('table-primary');
-                row.classList.remove('table-default');
-            } else {
-                row.classList.remove('table-primary');
-                row.classList.add('table-default');
-            }
-        }
-    </script>
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/categories-to-user-index.css" asp-append-version="true" />
 }
 
-<style>
-    .category-row {
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-        .category-row:hover {
-            background-color: rgba(13, 110, 253, 0.05) !important;
-            transform: translateX(5px);
-        }
-
-    .form-check-input:checked {
-        background-color: #0d6efd;
-        border-color: #0d6efd;
-    }
-
-    .form-check-input:focus {
-        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-    }
-
-    .table-hover tbody tr:hover {
-        background-color: rgba(13, 110, 253, 0.05);
-    }
-</style>
+@section Scripts {
+    <script src="~/js/pages/categories-to-user-index.js" asp-append-version="true"></script>
+}

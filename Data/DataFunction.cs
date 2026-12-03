@@ -1,43 +1,49 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using OnlineCoursesPlatform.Entities;
 
-namespace OnlineCoursesPlatform.Data 
+namespace OnlineCoursesPlatform.Data
 {
     public class DataFunction : IDataFunction
     {
         private readonly ApplicationDbContext _context;
-        
-        public DataFunction(ApplicationDbContext context)
+        private readonly ILogger<DataFunction> _logger;
+
+        public DataFunction(ApplicationDbContext context, ILogger<DataFunction> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
-
-        public async Task UpdateUserCategoryEntityAsyc(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd)
+        public Task UpdateUserCategoryEntityAsyc(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd)
         {
+            return UpdateUserCategoryEntityAsync(userCatToDelete, userCatToAdd);
+        }
 
-            using (var dbContextTransaction = await _context.Database.BeginTransactionAsync())
+        public async Task UpdateUserCategoryEntityAsync(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd)
+        {
+            await using var dbContextTransaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                try
+                if (userCatToDelete != null && userCatToDelete.Count > 0)
                 {
-
                     _context.RemoveRange(userCatToDelete);
                     await _context.SaveChangesAsync();
-
-                    if (userCatToAdd != null)
-                    {
-                        _context.AddRange(userCatToAdd);
-                        await _context.SaveChangesAsync();
-                    }
-                    await dbContextTransaction.CommitAsync();
-
                 }
 
-                catch (Exception ex)
+                if (userCatToAdd != null && userCatToAdd.Count > 0)
                 {
-                    await dbContextTransaction.DisposeAsync();
+                    _context.AddRange(userCatToAdd);
+                    await _context.SaveChangesAsync();
                 }
+
+                await dbContextTransaction.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to update user category entities.");
+                await dbContextTransaction.RollbackAsync();
+                throw;
             }
         }
     }

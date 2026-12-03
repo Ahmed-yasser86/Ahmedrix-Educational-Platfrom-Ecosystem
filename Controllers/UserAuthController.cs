@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
@@ -44,7 +45,7 @@ namespace OnlineCoursesPlatform.Controllers
                 var result = await _signInManager.PasswordSignInAsync(loginModel.Email,
                                                                      loginModel.Password,
                                                                      loginModel.RememberMe,
-                                                                     lockoutOnFailure: false);
+                                                                     lockoutOnFailure: true);
                 if (result.Succeeded)
                 {
                     loginModel.LoginInValid = "";

@@ -4,7 +4,7 @@
   "description": "",
   "main": "server1.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check server1.js && node --check bridge.js && node --check bridge-utils.js && node --test smoke.test.js"
   },
   "keywords": [],
   "author": "",

@@ -3,6 +3,8 @@ using OnlineCoursesPlatform.Models;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
+namespace OnlineCoursesPlatform.Entities;
+
 public class LiveSession
 {
     [Key]
@@ -15,7 +17,7 @@ public class LiveSession
     [Required]
     public string StreamKey { get; set; }
 
-    public DateTime StartTime { get; set; } = DateTime.Now;
+    public DateTime StartTime { get; set; } = DateTime.UtcNow;
 
     public DateTime? EndTime { get; set; }
 

@@ -89,5 +89,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 InstructorId = 2
             }
         );
+
+        modelBuilder.Entity<ChatMessage>()
+            .HasIndex(m => m.SyncDedupeKey)
+            .IsUnique()
+            .HasFilter("[SyncDedupeKey] IS NOT NULL");
     }
 }

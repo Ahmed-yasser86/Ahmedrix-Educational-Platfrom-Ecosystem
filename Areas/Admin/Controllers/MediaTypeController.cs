@@ -1,3 +1,4 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +13,7 @@ using OnlineCoursesPlatform.Entities;
 namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize(Roles = "Admin")]
     public class MediaTypeController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -161,3 +163,4 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
         }
     }
 }
+

@@ -1,18 +1,37 @@
 {
-  "dependencies": {
-    "express": "^5.2.1",
-    "socket.io": "^4.8.1"
-  },
   "name": "mywebrtc",
   "version": "1.0.0",
-  "description": "",
+  "description": "Peer-to-peer WebRTC video rooms with React client and Socket.IO signaling",
   "main": "server.js",
+  "type": "commonjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --check server.js && node --check public/js/main.js && node --test",
+    "start": "node server.js",
+    "smoke": "node smoke.js",
+    "e2e": "playwright test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "dependencies": {
+    "express": "^5.2.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.8.3",
+    "vite": "^5.4.21"
+  }
 }
+
+

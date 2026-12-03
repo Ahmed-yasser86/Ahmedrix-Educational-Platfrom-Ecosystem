@@ -1,9 +1,9 @@
-﻿@using OnlineCoursesPlatform.Comparers
+@using OnlineCoursesPlatform.Comparers
 @model OnlineCoursesPlatform.Areas.Admin.Models.UsersCategoryListModel
 
 <div class="card shadow mb-4">
     <div class="card-header py-3 d-flex justify-content-between align-items-center">
-        <h6 class="m-0 font-weight-bold text-primary">User Assignments</h6>
+        <h6 class="m-0 fw-bold text-primary">User Assignments</h6>
         <span class="badge bg-primary">
             <i class="fas fa-users me-1"></i>
             @Model.Users?.Count() Users
@@ -13,12 +13,12 @@
         @if (Model.Users != null && Model.Users.Any())
         {
             <div class="table-responsive">
-                <table class="table table-hover" id="usersTable">
+                <table class="table table-hover" id="usersTable" data-total-users="@(Model.Users?.Count() ?? 0)">
                     <thead>
                         <tr>
                             <th style="width: 50px;">
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="selectAllUsers">
+                                    <input class="form-check-input" type="checkbox" id="selectAllUsers" aria-label="Select all users">
                                 </div>
                             </th>
                             <th>First Name</th>
@@ -40,7 +40,8 @@
                                                name="selectedUsers"
                                                value="@user.Id"
                                                @(isSelected ? "checked" : "")
-                                               data-user-id="@user.Id">
+                                               data-user-id="@user.Id"
+                                               aria-label="Select @user.UserName">
                                     </div>
                                 </td>
                                 <td>
@@ -118,118 +119,5 @@
     </div>
 </div>
 
-@section Scripts {
-    <script>
-        // Select All functionality
-        document.getElementById('selectAllUsers').addEventListener('change', function() {
-            const checkboxes = document.querySelectorAll('.user-checkbox');
-            const isChecked = this.checked;
-
-            checkboxes.forEach(checkbox => {
-                checkbox.checked = isChecked;
-            });
-
-            updateSelectionCount();
-        });
-
-        // Update selection count
-        function updateSelectionCount() {
-            const selectedCheckboxes = document.querySelectorAll('.user-checkbox:checked');
-            const totalUsers = @Model.Users?.Count() ?? 0;
-            const selectedCount = selectedCheckboxes.length;
-            const remainingCount = totalUsers - selectedCount;
-
-            document.getElementById('selectedCount').textContent = selectedCount;
-            document.getElementById('remainingCount').textContent = remainingCount;
-
-            // Update select all checkbox state
-            const selectAllCheckbox = document.getElementById('selectAllUsers');
-            if (selectedCount === totalUsers) {
-                selectAllCheckbox.checked = true;
-                selectAllCheckbox.indeterminate = false;
-            } else if (selectedCount > 0) {
-                selectAllCheckbox.checked = false;
-                selectAllCheckbox.indeterminate = true;
-            } else {
-                selectAllCheckbox.checked = false;
-                selectAllCheckbox.indeterminate = false;
-            }
-        }
-
-        // Individual checkbox change
-        document.querySelectorAll('.user-checkbox').forEach(checkbox => {
-            checkbox.addEventListener('change', updateSelectionCount);
-        });
-
-        // Show selected only filter
-        document.getElementById('showSelectedOnly').addEventListener('change', function() {
-            const rows = document.querySelectorAll('#usersTable tbody tr');
-            const showOnlySelected = this.checked;
-
-            rows.forEach(row => {
-                const checkbox = row.querySelector('.user-checkbox');
-                if (showOnlySelected && !checkbox.checked) {
-                    row.style.display = 'none';
-                } else {
-                    row.style.display = '';
-                }
-            });
-        });
-
-        // Initialize selection count on page load
-        document.addEventListener('DOMContentLoaded', updateSelectionCount);
-
-        // Row click to select checkbox
-        document.querySelectorAll('#usersTable tbody tr').forEach(row => {
-            row.addEventListener('click', function(e) {
-                // Don't trigger if clicking on checkbox directly
-                if (e.target.type !== 'checkbox') {
-                    const checkbox = this.querySelector('.user-checkbox');
-                    if (checkbox) {
-                        checkbox.checked = !checkbox.checked;
-                        checkbox.dispatchEvent(new Event('change'));
-                    }
-                }
-            });
-        });
-    </script>
-}
-
-<style>
-    .table-hover tbody tr:hover {
-        cursor: pointer;
-        background-color: rgba(0, 123, 255, 0.05);
-    }
-
-    .table-success {
-        background-color: rgba(40, 167, 69, 0.1) !important;
-    }
-
-    .avatar-sm {
-        font-size: 0.875rem;
-        font-weight: 600;
-    }
-
-    .form-check-input:checked {
-        background-color: #198754;
-        border-color: #198754;
-    }
-
-    .form-check-input:indeterminate {
-        background-color: #0dcaf0;
-        border-color: #0dcaf0;
-    }
-
-    .badge {
-        font-size: 0.85em;
-        padding: 0.35em 0.65em;
-    }
-
-    .form-switch .form-check-input {
-        width: 2.5em;
-    }
-
-    #usersTable td {
-        vertical-align: middle;
-    }
-</style>
+<link rel="stylesheet" href="~/css/pages/users-list-view-partial.css" asp-append-version="true" />
+<script src="~/js/pages/users-list-view-partial.js" asp-append-version="true"></script>

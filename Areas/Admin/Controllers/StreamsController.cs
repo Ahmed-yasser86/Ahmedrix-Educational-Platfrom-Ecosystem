@@ -1,16 +1,20 @@
-﻿using MediatR;
+﻿using Microsoft.AspNetCore.Authorization;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using OnlineCoursesPlatform.Areas.Admin.Models;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Notifications;
+using OnlineCoursesPlatform.Services;
 using System.Text.Json;
 
 namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize(Roles = "Admin")]
     public class StreamsController : Controller
     {
 
@@ -65,6 +69,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
             return Json(categories);
         }
 
+        [EnableRateLimiting("api-sensitive")]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(StartStreamViewModel model)
@@ -79,7 +84,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
                     CategoryId = model.SelectedCategoryId,
                     InstructorId = model.SelectedInstructorId,
                     StreamKey = uniqueKey,
-                    StartTime = DateTime.Now,
+                    StartTime = DateTime.UtcNow,
                     IsActive = true
                 };
 
@@ -103,10 +108,9 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
             return View(model);
         }
 
+        [EnableRateLimiting("api-sensitive")]
         [HttpPost]
-        [HttpPost]
-        [HttpPost]
-        [ValidateAntiForgeryToken] 
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> EndStream(string streamKey)
         {
             var session = await _context.LiveSessions
@@ -115,7 +119,7 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
             if (session != null)
             {
                 session.IsActive = false;
-                session.EndTime = DateTime.Now;
+                session.EndTime = DateTime.UtcNow;
 
                 
                 await _context.SaveChangesAsync();
@@ -126,3 +130,6 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
         }
     }
 }
+
+
+

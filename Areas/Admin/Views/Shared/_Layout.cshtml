@@ -239,21 +239,7 @@
     <!-- Admin Custom JS -->
     <script src="~/js/admin.js" asp-append-version="true"></script>
 
-    <script>
-        // Sidebar toggle
-        document.getElementById('sidebarToggle').addEventListener('click', function () {
-            document.querySelector('.admin-container').classList.toggle('sidebar-collapsed');
-        });
-
-        // AI Assistant toggle
-        document.getElementById('aiAdminAssistant').addEventListener('click', function () {
-            // Simple AI assistant functionality
-            const question = prompt('AI Admin Assistant: How can I help you?');
-            if (question) {
-                alert('I\'ll help you with: ' + question + '\n\nThis feature will be enhanced with real AI integration.');
-            }
-        });
-    </script>
+    <script src="~/js/pages/admin-layout.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using OnlineCoursesPlatform.Models;
 
 namespace OnlineCoursesPlatform.Controllers
 {
+    [AllowAnonymous]
     public class CategoriesController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -61,10 +63,13 @@ namespace OnlineCoursesPlatform.Controllers
             }
 
             var userId = _userManager.GetUserId(User);
-            var isSubscribed = await _context.UserCategories
-                .AnyAsync(uc => uc.CategoryId == categoryId && uc.UserId == userId);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Json(new { isSubscribed = false });
+            }
 
-            return Json(new { isSubscribed = isSubscribed });
+            var isSubscribed = await _categoryService.IsUserSubscribedAsync(categoryId, userId);
+            return Json(new { isSubscribed });
         }
 
         [HttpPost]
@@ -85,46 +90,20 @@ namespace OnlineCoursesPlatform.Controllers
 
             try
             {
-                var existingSubscription = await _context.UserCategories
-                    .FirstOrDefaultAsync(uc => uc.CategoryId == categoryId && uc.UserId == userId);
-
-                if (existingSubscription != null)
+                var (isSubscribed, message) = await _categoryService.ToggleSubscriptionAsync(categoryId, userId);
+                return Json(new
                 {
-                    _context.UserCategories.Remove(existingSubscription);
-                    await _context.SaveChangesAsync();
-
-                    return Json(new
-                    {
-                        success = true,
-                        isSubscribed = false,
-                        message = "Unsubscribed successfully"
-                    });
-                }
-                else
-                {
-                    var userCategory = new UserCategory
-                    {
-                        CategoryId = categoryId,
-                        UserId = userId
-                    };
-
-                    _context.UserCategories.Add(userCategory);
-                    await _context.SaveChangesAsync();
-
-                    return Json(new
-                    {
-                        success = true,
-                        isSubscribed = true,
-                        message = "Subscribed successfully"
-                    });
-                }
+                    success = true,
+                    isSubscribed,
+                    message
+                });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return Json(new
                 {
                     success = false,
-                    message = "Error: " + ex.Message
+                    message = "An error occurred while updating subscription."
                 });
             }
         }

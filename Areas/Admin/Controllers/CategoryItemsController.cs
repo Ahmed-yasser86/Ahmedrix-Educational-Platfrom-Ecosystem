@@ -1,3 +1,4 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -10,11 +11,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace OnlineCoursesPlatform.Areas_Admin_Controllers
+namespace OnlineCoursesPlatform.Areas.Admin.Controllers
 {
 
 
     [Area("Admin")]
+    [Authorize(Roles = "Admin")]
 
     public class CategoryItemsController : Controller
     {
@@ -104,7 +106,7 @@ namespace OnlineCoursesPlatform.Areas_Admin_Controllers
             {
                 _context.Add(categoryItem);
                 await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Index), new { Categoryid = categoryItem.CategoryId });
             }
             return View(categoryItem);
         }
@@ -164,16 +166,8 @@ namespace OnlineCoursesPlatform.Areas_Admin_Controllers
                         throw;
                     }
                 }
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Index), new { Categoryid = categoryItem.CategoryId });
             }
-            foreach (var state in ModelState)
-            {
-                foreach (var error in state.Value.Errors)
-                {
-                    Console.WriteLine($"Field: {state.Key} - Error: {error.ErrorMessage}");
-                }
-            }
-
             return View(categoryItem);
         }
 
@@ -201,13 +195,14 @@ namespace OnlineCoursesPlatform.Areas_Admin_Controllers
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var categoryItem = await _context.CategoryItems.FindAsync(id);
+            var categoryId = categoryItem?.CategoryId;
             if (categoryItem != null)
             {
                 _context.CategoryItems.Remove(categoryItem);
             }
 
             await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Index), new { Categoryid = categoryId });
         }
 
         private bool CategoryItemExists(int id)
@@ -216,3 +211,4 @@ namespace OnlineCoursesPlatform.Areas_Admin_Controllers
         }
     }
 }
+

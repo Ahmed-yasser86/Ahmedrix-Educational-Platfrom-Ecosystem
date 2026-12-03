@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Test</title>
+    <style>
+        body { font-family: sans-serif; margin: 24px; }
+        #messages { border: 1px solid #ccc; height: 240px; overflow-y: auto; margin: 12px 0; padding: 10px; }
+        .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        input { padding: 8px; }
+        #msgInput { flex: 1; min-width: 220px; }
+        button { padding: 8px 12px; cursor: pointer; }
+        .meta { color: #555; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <!-- Dev/demo client. Protocol: join {type,roomId}; chat {type,roomId,senderId,senderName,content} -->
+    <h1>Secret Chat Test</h1>
+    <div id="status" class="meta">Connecting...</div>
+
+    <div class="row">
+        <input type="text" id="roomInput" value="1" placeholder="Room ID">
+        <input type="text" id="senderIdInput" value="user_123" placeholder="Sender ID">
+        <input type="text" id="senderNameInput" value="Alice" placeholder="Sender Name">
+        <button id="joinBtn" type="button">Join</button>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="row">
+        <input type="text" id="msgInput" placeholder="Type a message...">
+        <button id="sendBtn" type="button">Send</button>
+    </div>
+
+    <script>
+        const ws = new WebSocket('ws://localhost:54321');
+        const statusDiv = document.getElementById('status');
+        const messagesDiv = document.getElementById('messages');
+        const roomInput = document.getElementById('roomInput');
+        const senderIdInput = document.getElementById('senderIdInput');
+        const senderNameInput = document.getElementById('senderNameInput');
+        const msgInput = document.getElementById('msgInput');
+
+        function addMessage(text) {
+            const msg = document.createElement('div');
+            msg.textContent = text;
+            messagesDiv.appendChild(msg);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function joinRoom() {
+            const roomId = roomInput.value.trim();
+            if (!roomId) {
+                addMessage('Room ID is required');
+                return;
+            }
+            ws.send(JSON.stringify({ type: 'join', roomId }));
+        }
+
+        ws.onopen = () => {
+            statusDiv.textContent = 'Connected';
+            joinRoom();
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                if (data.type === 'joined') {
+                    addMessage(`Joined room ${data.roomId}`);
+                    return;
+                }
+                if (data.type === 'chat') {
+                    addMessage(`[${data.roomId}] ${data.senderName}: ${data.content}`);
+                    return;
+                }
+                if (data.type === 'error') {
+                    addMessage(`Error: ${data.error}`);
+                    return;
+                }
+                addMessage(event.data);
+            } catch {
+                addMessage(event.data);
+            }
+        };
+
+        ws.onerror = () => {
+            statusDiv.textContent = 'Connection failed';
+        };
+
+        ws.onclose = () => {
+            statusDiv.textContent = 'Disconnected';
+        };
+
+        function send() {
+            const content = msgInput.value.trim();
+            const roomId = roomInput.value.trim();
+            const senderId = senderIdInput.value.trim();
+            const senderName = senderNameInput.value.trim();
+            if (!content) return;
+
+            ws.send(JSON.stringify({
+                type: 'chat',
+                roomId,
+                senderId,
+                senderName,
+                content,
+            }));
+            msgInput.value = '';
+        }
+
+        document.getElementById('joinBtn').addEventListener('click', joinRoom);
+        document.getElementById('sendBtn').addEventListener('click', send);
+        msgInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') send();
+        });
+    </script>
+</body>
+</html>

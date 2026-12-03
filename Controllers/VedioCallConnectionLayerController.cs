@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Interfaces;
@@ -13,7 +14,7 @@ using System.Security.Claims;
     {
     [Route("api/[controller]")]
     [ApiController]
-    [AllowAnonymous]
+    [Authorize]
     public class VedioCallConnectionLayerController : Controller
         {
 
@@ -38,30 +39,39 @@ using System.Security.Claims;
 
 
 
+        [EnableRateLimiting("api-sensitive")]
         [HttpPost("save-room")]
-
+        [IgnoreAntiforgeryToken]
         public IActionResult SaveRoomUrl([FromBody] RoomSaveRequest request)
         {
-            if (request == null || string.IsNullOrEmpty(request.RoomUrl))
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return Forbid();
+
+            if (request == null || string.IsNullOrWhiteSpace(request.RoomUrl))
                 return BadRequest(new { error = "Data is missing" });
 
-            string url = request.RoomUrl;
-                      if (!string.IsNullOrEmpty(url))
+            var appointment = _context.Appointments.FirstOrDefault(a => a.RoomUrl == request.RoomUrl);
+            if (appointment == null)
+                return NotFound(new { error = "Appointment not found" });
+
+            var isAdmin = User.IsInRole("Admin");
+            if (!isAdmin && !string.Equals(appointment.StudentId, userId, StringComparison.Ordinal))
+                return Forbid();
+
+            var now = DateTime.UtcNow;
+            var appointmentDate = appointment.AppointmentDate.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(appointment.AppointmentDate, DateTimeKind.Utc)
+                : appointment.AppointmentDate.ToUniversalTime();
+            var timeDifference = now - appointmentDate;
+
+            if (Math.Abs(timeDifference.TotalMinutes) <= 30 &&
+                string.Equals(appointment.Status, "Pending", StringComparison.OrdinalIgnoreCase))
             {
-                var appointment = _context.Appointments.FirstOrDefault(a => a.RoomUrl == url);
-                var now = DateTime.Now;
-                var appointmentDate = appointment.AppointmentDate;
-
-                var timeDifference = now - appointmentDate;
-
-                if (Math.Abs(timeDifference.TotalMinutes) <= 30 && appointment.Status == "Pending")
-                {
-                    appointment.Status = "attended";
-                    _context.SaveChanges();
-                }
-           
-
+                appointment.Status = "attended";
+                _context.SaveChanges();
             }
+
             return Ok(new { message = "Saved successfully" });
         }
 
@@ -79,3 +89,4 @@ using System.Security.Claims;
             }
         }
     }
+

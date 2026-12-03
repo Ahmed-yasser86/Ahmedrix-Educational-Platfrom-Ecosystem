@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -19,8 +19,8 @@
     <link href="~/lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="~/css/style.css" />
     <link rel="stylesheet" href="~/css/style.min.css" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
     <!-- AI Assistant -->
@@ -37,29 +37,29 @@
                         <h1 class="m-0"><span class="text-primary">A</span>hmderix</h1>
                     </a>
                 </div>
-                <div class="col-lg-3 text-right">
+                <div class="col-lg-3 text-end">
                     <div class="d-inline-flex align-items-center">
-                        <i class="fa fa-2x fa-map-marker-alt text-primary mr-3"></i>
-                        <div class="text-left">
-                            <h6 class="font-weight-semi-bold mb-1">Our Office</h6>
+                        <i class="fa fa-2x fa-map-marker-alt text-primary me-3"></i>
+                        <div class="text-start">
+                            <h6 class="fw-semibold mb-1">Our Office</h6>
                             <small>123 Street, New York, USA</small>
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-3 text-right">
+                <div class="col-lg-3 text-end">
                     <div class="d-inline-flex align-items-center">
-                        <i class="fa fa-2x fa-envelope text-primary mr-3"></i>
-                        <div class="text-left">
-                            <h6 class="font-weight-semi-bold mb-1">Email Us</h6>
+                        <i class="fa fa-2x fa-envelope text-primary me-3"></i>
+                        <div class="text-start">
+                            <h6 class="fw-semibold mb-1">Email Us</h6>
                             <small>info@example.com</small>
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-3 text-right">
+                <div class="col-lg-3 text-end">
                     <div class="d-inline-flex align-items-center">
-                        <i class="fa fa-2x fa-phone text-primary mr-3"></i>
-                        <div class="text-left">
-                            <h6 class="font-weight-semi-bold mb-1">Call Us</h6>
+                        <i class="fa fa-2x fa-phone text-primary me-3"></i>
+                        <div class="text-start">
+                            <h6 class="fw-semibold mb-1">Call Us</h6>
                             <small>+012 345 6789</small>
                         </div>
                     </div>
@@ -135,18 +135,13 @@
                 <p>Subscribe to our newsletter and receive the latest updates...</p>
                 <div class="w-100">
                     <form id="newsletterForm">
+                        @Html.AntiForgeryToken()
                         <div class="input-group">
                             <input type="email" id="subscriberEmail" class="form-control border-light" style="padding: 25px;" placeholder="Your Email Address" required>
-                            <div class="input-group-append">
-                                <button type="submit" class="btn btn-primary px-4">Subscribe</button>
-                            </div>
+                            <button type="submit" class="btn btn-primary px-4">Subscribe</button>
                         </div>
                         <small id="newsletterMessage" style="display:none; margin-top:10px;"></small>
                     </form>
-                </div>
-            </div>
-
-           
                 </div>
             </div>
         </div>
@@ -159,7 +154,7 @@
                     <br>Empowering education through artificial intelligence.
                 </p>
             </div>
-            <div class="col-lg-6 text-center text-md-right">
+            <div class="col-lg-6 text-center text-md-end">
                 <ul class="nav d-inline-flex">
                     <li class="nav-item">
                         <a class="nav-link text-white py-0" href="#">Privacy Policy</a>
@@ -179,17 +174,11 @@
     </div>
     <!-- Footer End -->
     <div class="modal fade" id="UserLoginModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <partial name="_UserLoginPartial" model="new LoginModel()" />
-            </div>
-        </div>
+        <partial name="_UserLoginPartial" model="new LoginModel()" />
     </div>
 
     <div class="modal fade" id="UserRegistrationModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-content">
-            <partial name="_UserRegistrationPartial" model="new RegistrationModel()" />
-        </div>
+        <partial name="_UserRegistrationPartial" model="new RegistrationModel()" />
     </div>
       <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
@@ -197,31 +186,7 @@
     <script src="~/js/UserLogin.js"></script>
     <script src="~/js/UserRegistration.js"></script>
 
-    <script>
-        $(document).ready(function () {
-            $('#newsletterForm').submit(function (e) {
-                e.preventDefault();
-                var email = $('#subscriberEmail').val();
-                var messageArea = $('#newsletterMessage');
-
-                $.post('/Newsletter/Subscribe', { email: email }, function (response) {
-                    if (response.success) {
-                        messageArea.css('color', 'green').text(response.message).show();
-                        $('#subscriberEmail').val(''); // مسح الخانة بعد النجاح
-                    } else {
-                        messageArea.css('color', 'red').text(response.message).show();
-                    }
-                });
-            });
-        });
-           function PresentClosableBootstrapAlert(placeHolderId, alertType, alertMessage) {
-            var alertHtml = '<div class="alert alert-' + alertType + ' alert-dismissible fade show" role="alert">' +
-                alertMessage +
-                '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>' +
-                '</div>';
-            $("#" + placeHolderId.replace('#', '')).html(alertHtml);
-        }
-    </script>
+    <script src="~/js/pages/layout.js" asp-append-version="true"></script>
     <partial name="_ValidationScriptsPartial" />
 
     @await RenderSectionAsync("Scripts", required: false)

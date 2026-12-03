@@ -1,8 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using OnlineCoursesPlatform.Interfaces;
 using OnlineCoursesPlatform.Models;
+
+namespace OnlineCoursesPlatform.Controllers;
+
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public class EmailsController : ControllerBase
 {
     private readonly IEmailService _emailService;
@@ -13,6 +18,7 @@ public class EmailsController : ControllerBase
     }
 
     [HttpPost]
+    [IgnoreAntiforgeryToken]
     public async Task<IActionResult> SendEmail(SendEmailRequest request)
     {
         try

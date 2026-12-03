@@ -4,10 +4,7 @@ namespace OnlineCoursesPlatform.Data
 {
     public interface IDataFunction
     {
-
-        public Task UpdateUserCategoryEntityAsyc(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd);
-     
-
-
+        Task UpdateUserCategoryEntityAsync(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd);
+        Task UpdateUserCategoryEntityAsyc(List<UserCategory> userCatToDelete, List<UserCategory> userCatToAdd);
     }
 }

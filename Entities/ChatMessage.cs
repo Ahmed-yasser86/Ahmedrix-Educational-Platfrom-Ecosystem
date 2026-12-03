@@ -14,6 +14,9 @@ namespace OnlineCoursesPlatform.Entities
 
         public DateTime Timestamp { get; set; }
 
+        [MaxLength(128)]
+        public string? SyncDedupeKey { get; set; }
+
         [Required]
         public string UserId { get; set; }
 
