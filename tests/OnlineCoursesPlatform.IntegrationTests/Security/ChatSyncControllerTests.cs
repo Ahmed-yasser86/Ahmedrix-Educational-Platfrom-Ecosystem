@@ -196,6 +196,97 @@ public class ChatSyncControllerTests : IClassFixture<ChatSyncControllerTests.Cha
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Sync_WritesOutboxRow_ForAcceptedMessage()
+    {
+        int roomId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var category = new Category
+            {
+                Title = "ChatSync Outbox Category",
+                Description = "Test",
+                ThumbnailImagePath = "/img/test.png"
+            };
+            db.Categories.Add(category);
+            db.SaveChanges();
+            roomId = category.Id;
+        }
+
+        var payload = new[]
+        {
+            new { senderId = "outbox-u1", roomId, content = "outbox hello", timestamp = "2026-01-02T00:00:00.000Z" }
+        };
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/ChatSync/sync")
+        {
+            Content = JsonContent.Create(payload)
+        };
+        request.Headers.Add("X-Chat-Sync-Key", "test-sync-key");
+
+        var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"Status: {(int)response.StatusCode} Body: {body}");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var outbox = db.ChatOutboxMessages.Single(m => m.UserId == "outbox-u1" && m.CategoryId == roomId && m.Content == "outbox hello");
+            Assert.Equal(ChatOutboxStatus.Pending, outbox.Status);
+            Assert.False(string.IsNullOrWhiteSpace(outbox.IdempotencyKey));
+            Assert.Equal(0, outbox.Attempts);
+            Assert.False(string.IsNullOrWhiteSpace(outbox.PayloadJson));
+
+            var message = db.ChatMessages.Single(m => m.UserId == "outbox-u1" && m.CategoryId == roomId && m.Content == "outbox hello");
+            Assert.Equal(message.SyncDedupeKey, outbox.IdempotencyKey);
+        }
+    }
+
+    [Fact]
+    public async Task Sync_DoesNotDuplicateOutbox_WhenSameMessageSyncedAgain()
+    {
+        int roomId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var category = new Category
+            {
+                Title = "ChatSync Outbox Dedupe Category",
+                Description = "Test",
+                ThumbnailImagePath = "/img/test.png"
+            };
+            db.Categories.Add(category);
+            db.SaveChanges();
+            roomId = category.Id;
+        }
+
+        var payload = new[]
+        {
+            new { senderId = "outbox-u2", roomId, content = "dedupe outbox", timestamp = "2026-01-03T00:00:00.000Z" }
+        };
+
+        for (var i = 0; i < 2; i++)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/ChatSync/sync")
+            {
+                Content = JsonContent.Create(payload)
+            };
+            request.Headers.Add("X-Chat-Sync-Key", "test-sync-key");
+            var response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var outboxCount = db.ChatOutboxMessages.Count(m => m.UserId == "outbox-u2" && m.CategoryId == roomId && m.Content == "dedupe outbox");
+            var messageCount = db.ChatMessages.Count(m => m.UserId == "outbox-u2" && m.CategoryId == roomId && m.Content == "dedupe outbox");
+            Assert.Equal(1, outboxCount);
+            Assert.Equal(1, messageCount);
+        }
+    }
+
     public class ChatSyncFactory : CustomWebApplicationFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)

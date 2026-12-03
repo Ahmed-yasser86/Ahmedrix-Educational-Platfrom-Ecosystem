@@ -51,7 +51,33 @@ for ($i=0; $i -lt 4 -and -not $flvOk; $i++) {
   } catch { Start-Sleep -Milliseconds 500 }
 }
 
+# Assert HLS playlist/segment (hls-transcoder + nginx)
+$hlsOk = $false
+$hlsDeadline = (Get-Date).AddSeconds(60)
+$playlistUrl = "http://localhost:8088/hls/e2etest/index.m3u8"
+while ((Get-Date) -lt $hlsDeadline -and -not $hlsOk) {
+  try {
+    $pr = Invoke-WebRequest -UseBasicParsing -Uri $playlistUrl -TimeoutSec 5
+    $content = $pr.Content
+    if ($content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($content) }
+    $content = [string]$content
+    if ([int]$pr.StatusCode -eq 200 -and $content -match "#EXTM3U") {
+      $seg = ($content -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") } | Select-Object -First 1)
+      if ($seg) {
+        $segUrl = if ($seg -match '^https?://') { $seg } else { "http://localhost:8088/hls/e2etest/$seg" }
+        $sr = [System.Net.HttpWebRequest]::Create($segUrl)
+        $sr.Method = "GET"; $sr.Timeout = 5000
+        $sresp = $sr.GetResponse(); $scode=[int]([System.Net.HttpWebResponse]$sresp).StatusCode
+        $sstream=$sresp.GetResponseStream(); $sbuf=New-Object byte[] 512; $sread=$sstream.Read($sbuf,0,$sbuf.Length); $sresp.Close()
+        if ($scode -eq 200 -and $sread -gt 0) { $hlsOk = $true }
+      }
+    }
+  } catch { }
+  if (-not $hlsOk) { Start-Sleep -Milliseconds 1000 }
+}
+
 if (!$p.HasExited) { $p.WaitForExit() }
 Start-Sleep -Seconds 1
 if (-not $flvOk) { Fail "ingest observed but FLV endpoint did not return readable bytes at http://localhost:8001/live/e2etest.flv" }
+if (-not $hlsOk) { Fail "HLS playlist/segment not available at $playlistUrl" }
 Write-Output "STREAM_E2E_OK"

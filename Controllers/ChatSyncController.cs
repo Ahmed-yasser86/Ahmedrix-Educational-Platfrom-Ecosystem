@@ -7,6 +7,7 @@ using OnlineCoursesPlatform.Entities;
 using OnlineCoursesPlatform.Models.Dto;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace OnlineCoursesPlatform.Controllers
 {
@@ -42,7 +43,7 @@ namespace OnlineCoursesPlatform.Controllers
             if (messages == null || !messages.Any())
                 return BadRequest("No messages to sync.");
 
-            var candidates = new List<ChatMessage>();
+            var candidates = new List<(ChatMessage Message, ChatOutboxMessage Outbox, string Key)>();
             foreach (var m in messages)
             {
                 if (!int.TryParse(m.RoomId, out var roomId) || roomId <= 0)
@@ -52,60 +53,73 @@ namespace OnlineCoursesPlatform.Controllers
                 }
 
                 var ts = m.Timestamp;
-                candidates.Add(new ChatMessage
+                var key = ComputeSyncDedupeKey(m.SenderId, roomId, m.Content, ts);
+                var message = new ChatMessage
                 {
                     UserId = m.SenderId,
                     CategoryId = roomId,
                     Content = m.Content,
                     Timestamp = ts,
-                    SyncDedupeKey = ComputeSyncDedupeKey(m.SenderId, roomId, m.Content, ts)
-                });
+                    SyncDedupeKey = key
+                };
+                var outbox = new ChatOutboxMessage
+                {
+                    IdempotencyKey = key,
+                    CategoryId = roomId,
+                    UserId = m.SenderId,
+                    Content = m.Content,
+                    Timestamp = ts,
+                    PayloadJson = JsonSerializer.Serialize(m),
+                    Status = ChatOutboxStatus.Pending,
+                    CreatedAt = DateTime.UtcNow,
+                    Attempts = 0
+                };
+                candidates.Add((message, outbox, key));
             }
 
             if (candidates.Count == 0)
                 return BadRequest("No valid messages to sync.");
 
-            var categoryIds = candidates.Select(c => c.CategoryId).Distinct().ToList();
-            var minTs = candidates.Min(c => c.Timestamp).AddSeconds(-2);
-            var maxTs = candidates.Max(c => c.Timestamp).AddSeconds(2);
-
-            var existing = await _context.ChatMessages
-                .Where(m => categoryIds.Contains(m.CategoryId) && m.Timestamp >= minTs && m.Timestamp <= maxTs)
-                .Select(m => new { m.UserId, m.CategoryId, m.Content, m.Timestamp })
+            var candidateKeys = candidates.Select(c => c.Key).Distinct().ToList();
+            var existingOutboxKeys = await _context.ChatOutboxMessages
+                .Where(o => candidateKeys.Contains(o.IdempotencyKey))
+                .Select(o => o.IdempotencyKey)
                 .ToListAsync();
 
-            var existingKeys = new HashSet<string>(existing.Select(e => DedupeKey(e.UserId, e.CategoryId, e.Content, e.Timestamp)));
-            var batchKeys = new HashSet<string>();
-            var entities = new List<ChatMessage>();
+            var existingKeys = new HashSet<string>(existingOutboxKeys, StringComparer.Ordinal);
+            var batchKeys = new HashSet<string>(StringComparer.Ordinal);
+            var accepted = new List<(ChatMessage Message, ChatOutboxMessage Outbox)>();
 
             foreach (var c in candidates)
             {
-                var key = DedupeKey(c.UserId, c.CategoryId, c.Content, c.Timestamp);
-                if (existingKeys.Contains(key) || !batchKeys.Add(key))
+                if (existingKeys.Contains(c.Key) || !batchKeys.Add(c.Key))
                 {
                     continue;
                 }
-                entities.Add(c);
+                accepted.Add((c.Message, c.Outbox));
             }
 
-            var skipped = candidates.Count - entities.Count;
-            if (entities.Count > 0)
+            var skipped = candidates.Count - accepted.Count;
+            if (accepted.Count > 0)
             {
-                await _context.ChatMessages.AddRangeAsync(entities);
+                await using var transaction = await _context.Database.BeginTransactionAsync();
                 try
                 {
+                    await _context.ChatMessages.AddRangeAsync(accepted.Select(a => a.Message));
+                    await _context.ChatOutboxMessages.AddRangeAsync(accepted.Select(a => a.Outbox));
                     await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
                 }
                 catch (DbUpdateException ex)
                 {
-                    // Concurrent/idempotent sync race: unique SyncDedupeKey constraint means messages already persisted.
+                    await transaction.RollbackAsync();
                     _logger.LogInformation(ex, "Chat sync idempotency conflict; treating as already synced.");
                     _context.ChangeTracker.Clear();
                     return Ok(new { count = 0, skipped = candidates.Count, message = "Synced idempotently" });
                 }
             }
 
-            return Ok(new { count = entities.Count, skipped, message = "Synced successfully" });
+            return Ok(new { count = accepted.Count, skipped, message = "Synced successfully" });
         }
 
         private static string DedupeKey(string userId, int categoryId, string content, DateTime timestamp)

@@ -50,6 +50,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<LiveSession> LiveSessions { get; set; }
 
     public DbSet<ChatMessage> ChatMessages { get; set; }
+    public DbSet<ChatOutboxMessage> ChatOutboxMessages { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -94,5 +95,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasIndex(m => m.SyncDedupeKey)
             .IsUnique()
             .HasFilter("[SyncDedupeKey] IS NOT NULL");
+
+        modelBuilder.Entity<ChatOutboxMessage>()
+            .HasIndex(m => m.IdempotencyKey)
+            .IsUnique();
+
+        modelBuilder.Entity<ChatOutboxMessage>()
+            .HasIndex(m => new { m.Status, m.CreatedAt });
     }
 }

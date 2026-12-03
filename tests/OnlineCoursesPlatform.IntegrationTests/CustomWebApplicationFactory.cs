@@ -46,6 +46,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IChatService, ChatService>();
 
+            var chatOutboxWorkerDescriptors = services
+                .Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                    && d.ImplementationType == typeof(OnlineCoursesPlatform.Workers.ChatOutboxProcessorWorker))
+                .ToList();
+            foreach (var descriptor in chatOutboxWorkerDescriptors)
+            {
+                services.Remove(descriptor);
+            }
+
             using var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

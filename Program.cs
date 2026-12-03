@@ -7,6 +7,7 @@ using OnlineCoursesPlatform.Data;
 using OnlineCoursesPlatform.Interfaces;
 using OnlineCoursesPlatform.Services;
 using OnlineCoursesPlatform.Services.BackgroundServices;
+using OnlineCoursesPlatform.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddHttpClient();
 builder.Services.AddHostedService<LiveSessionCleanerWorker>();
+builder.Services.AddHostedService<ChatOutboxProcessorWorker>();
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddTransient<IEmailService, EmailService>();
