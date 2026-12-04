@@ -35,8 +35,9 @@ namespace OnlineCoursesPlatform.Controllers
 
             if (user == null) return Forbid();
 
+            var staleCutoff = DateTime.UtcNow.AddMinutes(-10);
             var activeSessions = await _context.LiveSessions
-                .Where(s => s.IsActive && !s.IsDeleted)
+                .Where(s => !s.IsDeleted && (s.IsActive || s.EndTime == null || s.EndTime > staleCutoff))
                 .ToListAsync();
 
             var activeKeys = await _mediaService.GetActiveStreamKeysAsync();

@@ -61,7 +61,7 @@ public class LiveSessionCleanerWorkerTests
         using (var scope = sp.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.LiveSessions.Add(new LiveSession { Title = "s1", StreamKey = "key1", IsActive = true, IsDeleted = false, InstructorId = 1, CategoryId = 1 });
+            db.LiveSessions.Add(new LiveSession { Title = "s1", StreamKey = "key1", IsActive = true, IsDeleted = false, InstructorId = 1, CategoryId = 1, StartTime = DateTime.UtcNow.AddMinutes(-5) });
             await db.SaveChangesAsync();
         }
 
@@ -90,7 +90,7 @@ public class LiveSessionCleanerWorkerTests
         using (var scope = sp.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.LiveSessions.Add(new LiveSession { Title = "s1", StreamKey = "key1", IsActive = true, IsDeleted = false, InstructorId = 1, CategoryId = 1 });
+            db.LiveSessions.Add(new LiveSession { Title = "s1", StreamKey = "key1", IsActive = true, IsDeleted = false, InstructorId = 1, CategoryId = 1, StartTime = DateTime.UtcNow.AddMinutes(-5) });
             await db.SaveChangesAsync();
         }
 

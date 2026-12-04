@@ -41,8 +41,14 @@ namespace OnlineCoursesPlatform.Services.BackgroundServices
                         var activeKeySet = new HashSet<string>(realActiveKeys, StringComparer.OrdinalIgnoreCase);
                         var hasChanges = false;
 
+                        var graceCutoff = DateTime.UtcNow.AddSeconds(-90);
                         foreach (var session in dbActiveSessions)
                         {
+                            if (session.StartTime > graceCutoff)
+                            {
+                                continue;
+                            }
+
                             if (!activeKeySet.Contains(session.StreamKey))
                             {
                                 session.IsActive = false;
