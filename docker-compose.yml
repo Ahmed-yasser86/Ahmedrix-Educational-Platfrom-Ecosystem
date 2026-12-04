@@ -15,13 +15,14 @@ services:
       /bin/bash -c "
       /opt/mssql/bin/sqlservr & 
       sleep 90; 
-      /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P ${MSSQL_SA_PASSWORD:-ChangeMe_StrongPassword123!} -C -i /var/opt/mssql/backup/setup.sql;
+      /opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1 -U sa -P ${MSSQL_SA_PASSWORD:-ChangeMe_StrongPassword123!} -C -i /var/opt/mssql/backup/setup.sql;
       wait"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P ${MSSQL_SA_PASSWORD:-ChangeMe_StrongPassword123!} -Q 'SELECT 1' -C"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1 -U sa -P ${MSSQL_SA_PASSWORD:-ChangeMe_StrongPassword123!} -Q 'SELECT 1' -C"]
       interval: 10s
       timeout: 10s
       retries: 25
+      start_period: 30s
     networks:
       - chat_network
 
