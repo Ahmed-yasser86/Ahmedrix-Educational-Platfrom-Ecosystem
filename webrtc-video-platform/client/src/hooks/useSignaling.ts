@@ -56,9 +56,14 @@ export function useSignaling(roomId: string, handlers: SignalingHandlers): Signa
     const onSignal = (payload: SignalPayload) => handlersRef.current.onSignal(payload);
     const onServerMessage = (message: string) => handlersRef.current.onServerMessage(String(message));
     const onConnectError = (cause: Error) => {
+      const message = cause && cause.message ? cause.message : 'Unable to connect to signaling server.';
       setConnected(false);
-      setError(cause && cause.message ? cause.message : 'Unable to connect to signaling server.');
-      handlersRef.current.onError(cause && cause.message ? cause.message : 'Unable to connect to signaling server.');
+      setError(message);
+      // Fatal errors should not be retried endlessly (e.g. room full, unauthorized)
+      if (/full|max 2 participants|unauthorized/i.test(message)) {
+        socket.disconnect();
+      }
+      handlersRef.current.onError(message);
     };
 
     socket.on('connect', onConnect);

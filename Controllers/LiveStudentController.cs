@@ -50,10 +50,17 @@ namespace OnlineCoursesPlatform.Controllers
                     .Where(c => categoryIds.Contains(c.Id))
                     .ToDictionaryAsync(c => c.Id, c => c.Title);
 
+                var activeKeySet = new HashSet<string>(activeKeys ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
                 foreach (var category in user.UserCategories)
                 {
-                    var session = activeSessions.FirstOrDefault(s => s.CategoryId == category.CategoryId);
-                    var isLiveNow = session != null && activeKeys != null && activeKeys.Contains(session.StreamKey);
+                    var session = activeSessions
+                        .Where(s => s.CategoryId == category.CategoryId)
+                        .OrderByDescending(s => activeKeySet.Contains(s.StreamKey ?? string.Empty))
+                        .ThenByDescending(s => s.StartTime)
+                        .ThenByDescending(s => s.Id)
+                        .FirstOrDefault();
+
+                    var isLiveNow = session != null && !string.IsNullOrEmpty(session.StreamKey) && activeKeySet.Contains(session.StreamKey);
 
                     studentLessons.Add(new StudentLiveViewModel
                     {

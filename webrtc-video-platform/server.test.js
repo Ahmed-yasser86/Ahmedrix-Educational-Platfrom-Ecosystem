@@ -412,3 +412,132 @@ test('static server does not expose server-side or project files', async () => {
     assert.doesNotMatch(res.body, /express\.static|"name"\s*:\s*"mywebrtc"|node:test|defineConfig/);
   }
 });
+
+// ---- 1-to-1 room capacity --------------------------------------------------
+test('room rejects 3rd participant when 2 are already active', async () => {
+  const url = `http://127.0.0.1:${port}/7000001`;
+  const a = connect(url);
+  const b = connect(url);
+  await Promise.all([waitForEvent(a, 'connect'), waitForEvent(b, 'connect')]);
+  try {
+    const c = connect(url);
+    try {
+      const err = await waitForEvent(c, 'connect_error');
+      assert.match(String(err && err.message ? err.message : err), /full|max 2|Room is full/i);
+    } finally {
+      c.close();
+    }
+  } finally {
+    a.close();
+    b.close();
+  }
+});
+
+test('room allows rejoin after a participant leaves (slot freed)', async () => {
+  const url = `http://127.0.0.1:${port}/7000002`;
+  const a = connect(url);
+  const b = connect(url);
+  await Promise.all([waitForEvent(a, 'connect'), waitForEvent(b, 'connect')]);
+
+  // b leaves
+  const left = waitForEvent(a, 'disconnected peer');
+  b.close();
+  await left;
+  await new Promise((r) => setTimeout(r, 150));
+
+  // c should be able to join now
+  const c = connect(url);
+  try {
+    await waitForEvent(c, 'connect');
+    assert.equal(c.connected, true);
+  } finally {
+    c.close();
+    a.close();
+  }
+});
+
+test('rejected 3rd user can join later when a slot opens', async () => {
+  const url = `http://127.0.0.1:${port}/7000003`;
+  const a = connect(url);
+  const b = connect(url);
+  await Promise.all([waitForEvent(a, 'connect'), waitForEvent(b, 'connect')]);
+
+  const c1 = connect(url);
+  try {
+    const err = await waitForEvent(c1, 'connect_error');
+    assert.match(String(err && err.message ? err.message : err), /full|max 2/i);
+  } finally {
+    c1.close();
+  }
+
+  // free a slot
+  const left = waitForEvent(a, 'disconnected peer');
+  b.close();
+  await left;
+  await new Promise((r) => setTimeout(r, 150));
+
+  const c2 = connect(url);
+  try {
+    await waitForEvent(c2, 'connect');
+    assert.equal(c2.connected, true);
+  } finally {
+    c2.close();
+    a.close();
+  }
+});
+
+test('capacity limit is per-room and does not block other rooms', async () => {
+  const roomA = `http://127.0.0.1:${port}/7000004`;
+  const roomB = `http://127.0.0.1:${port}/7000005`;
+  const a1 = connect(roomA);
+  const a2 = connect(roomA);
+  await Promise.all([waitForEvent(a1, 'connect'), waitForEvent(a2, 'connect')]);
+  try {
+    // room A is full
+    const a3 = connect(roomA);
+    try {
+      const err = await waitForEvent(a3, 'connect_error');
+      assert.match(String(err && err.message ? err.message : err), /full|max 2/i);
+    } finally { a3.close(); }
+
+    // room B should still accept 2 users
+    const b1 = connect(roomB);
+    const b2 = connect(roomB);
+    try {
+      await Promise.all([waitForEvent(b1, 'connect'), waitForEvent(b2, 'connect')]);
+      assert.equal(b1.connected, true);
+      assert.equal(b2.connected, true);
+    } finally { b1.close(); b2.close(); }
+  } finally {
+    a1.close();
+    a2.close();
+  }
+});
+
+test('participant can leave and rejoin same room as the second slot', async () => {
+  const url = `http://127.0.0.1:${port}/7000006`;
+  const a = connect(url);
+  const b = connect(url);
+  await Promise.all([waitForEvent(a, 'connect'), waitForEvent(b, 'connect')]);
+
+  // b leaves and rejoins
+  const left = waitForEvent(a, 'disconnected peer');
+  b.close();
+  await left;
+  await new Promise((r) => setTimeout(r, 150));
+
+  const b2 = connect(url);
+  try {
+    await waitForEvent(b2, 'connect');
+    assert.equal(b2.connected, true);
+    // room should now be full again
+    const c = connect(url);
+    try {
+      const err = await waitForEvent(c, 'connect_error');
+      assert.match(String(err && err.message ? err.message : err), /full|max 2/i);
+    } finally { c.close(); }
+  } finally {
+    b2.close();
+    a.close();
+  }
+});

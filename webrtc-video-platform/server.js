@@ -205,6 +205,8 @@ function roomIdFromNamespace(name) {
 
 const roomNsp = io.of(/^\/\d{7}$/);
 
+const MAX_PARTICIPANTS = 2;
+
 roomNsp.use((socket, next) => {
   const roomId = roomIdFromNamespace(socket.nsp.name);
   const provided = socket.handshake && (socket.handshake.auth && socket.handshake.auth.token || socket.handshake.query && socket.handshake.query.token);
@@ -212,15 +214,26 @@ roomNsp.use((socket, next) => {
   const joinSecret = getJoinSecret();
 
   // Legacy deployments authenticate with a single shared secret.
-  if (signalingSecret && typeof provided === 'string' && provided === signalingSecret) return next();
-
-  if (!joinSecret) {
+  if (signalingSecret && typeof provided === 'string' && provided === signalingSecret) {
+    // fall through to capacity check
+  } else if (!joinSecret) {
     if (signalingSecret) return next(new Error('Unauthorized'));
-    return next();
+    // no secrets configured, allow through to capacity check
+  } else {
+    if (typeof provided === 'string' && verifyJoinToken(provided, roomId)) {
+      // fall through to capacity check
+    } else {
+      return next(new Error('Unauthorized'));
+    }
   }
 
-  if (typeof provided === 'string' && verifyJoinToken(provided, roomId)) return next();
-  return next(new Error('Unauthorized'));
+  // Enforce 1-to-1 (max 2 participants) per room
+  const currentCount = socket.nsp.sockets.size; // includes this socket
+  if (currentCount >= MAX_PARTICIPANTS) {
+    return next(new Error('Room is full (max 2 participants)'));
+  }
+
+  return next();
 });
 
 roomNsp.on('connection', (socket) => {
