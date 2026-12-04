@@ -45,6 +45,9 @@ services:
       - MediaServer__ApiUrl=${MediaServer__ApiUrl:-http://video-lb:20000}
       - MediaServer__Username=${MediaServer__Username:-admin}
       - MediaServer__Password=${MediaServer__Password:-admin123}
+      - Database__ApplyMigrationsOnStartup=${Database__ApplyMigrationsOnStartup:-false}
+      - Seed__AdminEmail=${Seed__AdminEmail:-}
+      - Seed__AdminPassword=${Seed__AdminPassword:-}
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/5076'"]
       interval: 10s
