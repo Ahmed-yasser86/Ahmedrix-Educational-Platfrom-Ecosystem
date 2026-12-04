@@ -21,12 +21,13 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
         private readonly MediaService _mediaService;
         private readonly ApplicationDbContext _context;
         private readonly IMediator _mediator;
-        public StreamsController(MediaService mediaService, ApplicationDbContext context, IMediator mediator)
+        private readonly IConfiguration _configuration;
+        public StreamsController(MediaService mediaService, ApplicationDbContext context, IMediator mediator, IConfiguration configuration)
         {
             _mediaService = mediaService;
             _context = context;
             _mediator = mediator;
-            
+            _configuration = configuration;
         }
 
         public async Task<IActionResult> Index()
@@ -103,6 +104,8 @@ namespace OnlineCoursesPlatform.Areas.Admin.Controllers
                 });
 
                 model.GeneratedStreamKey = uniqueKey;
+                ViewBag.BridgeUrl = _configuration["Bridge:Url"] ?? "http://localhost:3001";
+                ViewBag.BridgeStreamSecret = _configuration["BRIDGE_STREAM_SECRET"] ?? _configuration["Bridge:StreamSecret"] ?? "";
                 return View("StreamReady", model);
             }
             return View(model);

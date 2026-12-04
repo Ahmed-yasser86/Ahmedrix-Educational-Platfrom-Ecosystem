@@ -4,7 +4,7 @@
     ViewData["Title"] = "Live Stream Room";
 }
 
-<div class="row" id="stream-ready-root" data-stream-key="@Model.GeneratedStreamKey">
+<div class="row" id="stream-ready-root" data-stream-key="@Model.GeneratedStreamKey" data-bridge-url="@ViewBag.BridgeUrl" data-bridge-token="@ViewBag.BridgeStreamSecret">
     <div class="col-lg-10 mx-auto">
         <div class="card bg-dark text-white border-primary shadow-lg mb-4">
             <div class="card-header border-primary d-flex justify-content-between align-items-center">

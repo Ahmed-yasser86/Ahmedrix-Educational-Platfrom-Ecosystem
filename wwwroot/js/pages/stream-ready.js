@@ -4,6 +4,7 @@
 
     var streamKey = root.dataset.streamKey || '';
     var bridgeUrl = root.dataset.bridgeUrl || 'http://localhost:3001';
+    var bridgeToken = root.dataset.bridgeToken || (window.APP_CONFIG && window.APP_CONFIG.bridgeStreamSecret) || window.__BRIDGE_STREAM_TOKEN__ || '';
     var socket = io(bridgeUrl);
     var preview = document.getElementById('preview');
     var status = document.getElementById('status');
@@ -32,7 +33,7 @@
 
     if (startBtn) {
         startBtn.onclick = function () {
-            socket.emit('start-stream', { streamKey: streamKey, token: (window.APP_CONFIG && window.APP_CONFIG.bridgeStreamSecret) || window.__BRIDGE_STREAM_TOKEN__ || '' });
+            socket.emit('start-stream', { streamKey: streamKey, token: bridgeToken });
 
             var options = { mimeType: 'video/webm;codecs=vp8,opus' };
             if (!MediaRecorder.isTypeSupported(options.mimeType)) {
@@ -52,8 +53,18 @@
         };
     }
 
+    socket.on('connect', function () {
+        if (status && status.innerText.indexOf('offline') >= 0) status.innerHTML = '<span class="badge bg-success">Bridge connected</span>';
+    });
+
     socket.on('connect_error', function () {
         if (status) status.innerHTML = '<span class="text-danger">Bridge server is offline!</span>';
+    });
+
+    socket.on('stream-error', function (err) {
+        var msg = (err && err.message) ? err.message : 'Streaming error';
+        if (status) status.innerHTML = '<span class="text-danger">' + msg + '</span>';
+        if (startBtn) startBtn.style.display = 'inline-block';
     });
 })();
 
