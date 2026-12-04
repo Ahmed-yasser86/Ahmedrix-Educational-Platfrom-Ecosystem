@@ -71,6 +71,7 @@ services:
     environment:
       - BRIDGE_STREAM_SECRET=${BRIDGE_STREAM_SECRET:-change-me-bridge-secret}
       - NMS_PUBLISH_SECRET=${NMS_PUBLISH_SECRET:-change-me-bridge-secret}
+      - ALLOWED_ORIGINS=${BRIDGE_ALLOWED_ORIGINS:-http://localhost:5076,http://127.0.0.1:5076,https://localhost:5076,https://127.0.0.1:5076,http://localhost:3000,http://localhost:20000}
     ports:
       - "3001:3001"
     healthcheck:
